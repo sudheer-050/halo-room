@@ -1,0 +1,636 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Halo Room</title>
+<style>
+:root{
+  --bg:#08080a; --panel:#0e0e11; --panel2:#141418; --raised:#1a1a1f;
+  --line:rgba(255,255,255,.07); --line2:rgba(255,255,255,.12);
+  --text:#ededf0; --mute:#80808c; --dim:#55555f;
+  --accent:#6ee7c0; --accent-ink:#04120d; --amber:#ffb454; --bad:#ff6b6b; --warn:#ffb454;
+  --sans:"Geist",ui-sans-serif,system-ui,"Segoe UI",sans-serif; --mono:"Geist Mono",ui-monospace,"Cascadia Mono",Consolas,monospace;
+}
+*{box-sizing:border-box}
+html{color-scheme:dark}
+body{margin:0;background:var(--bg);color:var(--text);font:13.5px/1.5 var(--sans);-webkit-font-smoothing:antialiased}
+header{display:flex;align-items:center;gap:14px;padding:12px 24px;border-bottom:1px solid var(--line);position:sticky;top:0;background:rgba(8,8,10,.85);backdrop-filter:blur(10px);z-index:5}
+h1{font:600 13px var(--sans);margin:0;letter-spacing:.28em;color:var(--text)}
+h1::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:10px;border:2px solid var(--accent);box-shadow:0 0 12px var(--accent),inset 0 0 6px var(--accent);vertical-align:-1px}
+.grow{flex:1}
+main{display:grid;grid-template-columns:minmax(380px,1fr) 440px;gap:20px;padding:20px 24px;max-width:1440px;margin:auto}
+@media(max-width:980px){main{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px}
+.card h2{margin:0 0 14px;font:500 10.5px var(--mono);text-transform:uppercase;letter-spacing:.16em;color:var(--mute);display:flex;align-items:center;justify-content:space-between}
+button{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:9px;padding:7px 13px;font:500 12.5px var(--sans);cursor:pointer;transition:border-color .15s,background .15s,transform .05s}
+button:hover{border-color:var(--line2);background:var(--raised)}
+button:active{transform:translateY(1px)}
+button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button.primary{background:var(--accent);border-color:transparent;color:var(--accent-ink);font-weight:650;box-shadow:0 0 0 1px rgba(110,231,192,.4),0 6px 24px -8px rgba(110,231,192,.55)}
+button.primary:hover{background:#86f0cd}
+button.danger{color:var(--bad)}
+button:disabled{opacity:.4;cursor:default}
+select,input[type=text],input[type=number]{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:6px 9px;font:inherit;min-width:0}
+select:hover,input[type=text]:hover,input[type=number]:hover{border-color:var(--line2)}
+input[type=number]{font-family:var(--mono)}
+label{color:var(--mute);font-size:12px}
+input[type=checkbox]{accent-color:var(--accent)}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+.row:last-child{margin-bottom:0}
+.row>*{flex:0 0 auto}
+.hint{color:var(--mute);font-size:12px}
+#masterV,#widthV{font-family:var(--mono);color:var(--text);text-align:right}
+/* sliders with filled track (JS sets --p) */
+input[type=range]{-webkit-appearance:none;appearance:none;flex:1;min-width:90px;height:18px;background:transparent;--p:50%}
+input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:4px;background:linear-gradient(90deg,var(--accent) var(--p),rgba(255,255,255,.1) var(--p))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;margin-top:-5px;border-radius:50%;background:#fff;border:0;box-shadow:0 1px 6px rgba(0,0,0,.6),0 0 0 4px rgba(110,231,192,0);transition:box-shadow .15s}
+input[type=range]:hover::-webkit-slider-thumb,input[type=range]:active::-webkit-slider-thumb{box-shadow:0 1px 6px rgba(0,0,0,.6),0 0 0 5px rgba(110,231,192,.2)}
+input[type=range]::-moz-range-track{height:4px;border-radius:4px;background:rgba(255,255,255,.1)}
+input[type=range]::-moz-range-progress{height:4px;border-radius:4px;background:var(--accent)}
+input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:#fff;border:0}
+/* room */
+#room{width:100%;aspect-ratio:1;border-radius:14px;background:radial-gradient(circle at 50% 55%,#13131a 0%,#0a0a0d 70%);border:1px solid var(--line);display:block;touch-action:none;cursor:grab}
+.pill{font:500 10.5px var(--mono);letter-spacing:.08em;text-transform:uppercase;padding:3px 10px;border-radius:99px;background:var(--panel2);color:var(--mute);border:1px solid var(--line);display:inline-flex;align-items:center;gap:7px}
+.pill::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--dim)}
+.pill.ok{color:var(--accent);border-color:rgba(110,231,192,.3)}.pill.ok::before{background:var(--accent);box-shadow:0 0 8px var(--accent)}
+.spk{border:1px solid var(--line);border-radius:12px;padding:11px 12px;margin-bottom:8px;background:var(--panel2);transition:border-color .15s}
+.spk[open]{border-color:var(--line2);background:#131317}
+.spk.off{opacity:.5}
+.spk summary{cursor:pointer;display:flex;gap:10px;align-items:center;list-style:none}
+.spk summary::-webkit-details-marker{display:none}
+.spk summary b{font-weight:550;font-size:13px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--dim);flex:none}
+.meter{height:4px;border-radius:3px;background:rgba(255,255,255,.07);overflow:hidden;flex:1;min-width:40px}
+.meter i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--accent) 0%,var(--accent) 65%,var(--amber) 85%,var(--bad));transition:width .08s}
+#spkList .hint{font-family:var(--mono);font-size:11px}
+.warnbox{background:rgba(255,180,84,.08);border:1px solid rgba(255,180,84,.25);color:var(--warn);border-radius:11px;padding:10px 13px;margin-bottom:14px;font-size:12.5px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px}
+/* segmented control with sliding thumb */
+.seg{display:inline-flex;position:relative;padding:3px;background:var(--bg);border:1px solid var(--line);border-radius:11px}
+.seg button{position:relative;z-index:1;border:0;background:transparent;border-radius:8px;padding:6px 14px;color:var(--mute)}
+.seg button:hover{background:transparent;color:var(--text)}
+.seg button.on{color:var(--text)}
+.seg.flat{flex-wrap:wrap;gap:2px}.seg.flat button.on{background:var(--raised);box-shadow:inset 0 0 0 1px var(--line2)}
+.seg .thumb{position:absolute;top:3px;bottom:3px;left:0;width:0;border-radius:8px;background:var(--raised);border:1px solid var(--line2);box-shadow:0 2px 10px rgba(0,0,0,.5);transition:transform .22s cubic-bezier(.3,.8,.3,1),width .22s cubic-bezier(.3,.8,.3,1)}
+#inMeter{width:90px;height:4px;border-radius:3px;background:rgba(255,255,255,.07);overflow:hidden;display:none}
+#inMeter i{display:block;height:100%;width:0;background:var(--accent);transition:width .08s}
+.ms{padding:2px 8px!important;font:600 11px var(--mono)!important;min-width:26px}
+.ms.on{background:var(--bad)!important;color:#1a0505!important;border-color:transparent!important}
+.ms.solo.on{background:var(--amber)!important;color:#1f1300!important}
+.mini{width:84px!important;min-width:60px!important;flex:none!important}
+#masterMute.on{background:var(--bad);color:#1a0505;border-color:transparent}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.tab{padding:4px 11px!important;border-radius:99px!important;font-size:12px!important;color:var(--mute)}
+.tab span{font:500 10.5px var(--mono);margin-left:4px;opacity:.8}
+.tab.on{background:var(--accent)!important;color:var(--accent-ink)!important;border-color:transparent!important;font-weight:650}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.25}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <h1>HALO ROOM</h1>
+  <span class="pill" id="stState">stopped</span>
+  <span class="hint" id="stInfo" style="font-family:var(--mono);font-size:11px"></span>
+  <span id="inMeter"><i></i></span>
+  <div class="grow"></div>
+  <button id="btnStart" class="primary">Start</button>
+</header>
+
+<main>
+<section>
+  <div class="card">
+    <h2>Room — drag speakers &amp; the listener</h2>
+    <canvas id="room" width="900" height="900"></canvas>
+    <div class="row" style="margin-top:12px">
+      <span class="hint">Speakers</span>
+      <div class="seg" style="padding:2px"><button id="cntMinus" aria-label="Fewer speakers" style="padding:4px 12px">−</button><span id="cnt" style="font:600 13px var(--mono);min-width:28px;text-align:center;align-self:center">4</span><button id="cntPlus" aria-label="More speakers" style="padding:4px 12px">+</button></div>
+      <button id="btnRing" title="Spread all speakers evenly around you">Arrange evenly</button>
+      <span class="hint">Drag any speaker or you anywhere on the map.</span>
+    </div>
+    <div class="row" style="margin-top:2px">
+      <span class="hint">Quick layout:</span>
+      <button data-preset="stereo">Stereo</button>
+      <button data-preset="corners">4 corners</button>
+      <button data-preset="five">5 + bass</button>
+      <button data-preset="eight">8 around</button>
+      <span class="hint">Top = front of the room.</span>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div id="warnings"></div>
+
+  <div class="card" style="margin-bottom:14px">
+    <h2>Sound</h2>
+    <div class="row">
+      <label>Mode</label>
+      <div class="seg" id="mode"><i class="thumb"></i>
+        <button data-m="surround360" title="3D / 360°: a sound bed all around you (front, sides, back and height cues) placed on your speakers with VBAP">360° Surround</button>
+        <button data-m="immersive" title="Stereo/5.1/7.1 spread over every speaker with derived centre, surround and ambience">Immersive</button>
+        <button data-m="stereo" title="Left channel to the left speakers, right to the right">Stereo</button>
+        <button data-m="mono" title="Same sound from every speaker (multi-room / party)">Everywhere</button>
+      </div>
+    </div>
+    <div class="row"><label style="width:70px">Volume</label><input type="range" id="master" min="-40" max="6" step="0.5"><span id="masterV" class="hint" style="width:56px"></span><button id="masterMute" class="ms" title="Mute everything">Mute</button></div>
+    <div class="row" style="align-items:flex-start"><label style="width:70px" title="Retunes the sound of any song a little (bass, treble, warmth, voice). It does not change the instruments.">Style</label>
+      <div class="seg flat" id="style">
+        <button data-s="off">Off</button><button data-s="calm" title="Soft, warm and steady, like relaxation music: softer highs, gentler hits">Calm</button><button data-s="pop">Pop</button><button data-s="edm">EDM</button><button data-s="acoustic">Acoustic</button><button data-s="country">Country</button><button data-s="electric">Electric</button><button data-s="instrumental" title="Reduces the singer's voice">Instrumental</button>
+      </div></div>
+    <div class="row"><label style="width:70px">Strength</label><input type="range" id="styleAmt" min="0.2" max="2" step="0.05"><span id="styleAmtV" class="hint" style="width:56px;font-family:var(--mono);text-align:right"></span></div>
+    <div class="row" style="align-items:flex-start"><label style="width:70px" title="AI splits the song into vocals, drums, bass and other instruments (like DJ software) so you can mute or boost each one.">Stems</label>
+      <div style="flex:1"><label><input type="checkbox" id="stemsOn"> Separate the music into vocals, drums, bass, other</label>
+        <div class="hint" id="stemStat" style="margin:3px 0 8px"></div>
+        <div id="stemBox" style="display:none">
+          <div class="row" style="margin-bottom:6px"><label style="width:62px" title="Shorter = less delay but rougher separation">Speed</label><div class="seg flat" id="stemLat"><button data-l="fast" title="About 1.3 s behind. Rougher separation">Fast</button><button data-l="balanced" title="About 2.2 s behind">Balanced</button><button data-l="best" title="About 3.9 s behind. Cleanest separation">Best</button></div></div>
+          <div class="seg flat" id="stemPre" style="margin-bottom:8px">
+            <button data-p="full">Full mix</button><button data-p="karaoke" title="Removes the singer">Karaoke</button><button data-p="acapella" title="Only the singer">Acapella</button><button data-p="beat" title="Drums and bass only">Beat</button><button data-p="nodrums" title="Everything but the drums">No drums</button>
+          </div>
+          <div class="row"><label style="width:62px">Vocals</label><input type="range" class="stemS" data-k="vocals" min="0" max="1.5" step="0.05"><span class="hint stemV" data-k="vocals" style="width:46px;font-family:var(--mono);text-align:right"></span></div>
+          <div class="row"><label style="width:62px">Drums</label><input type="range" class="stemS" data-k="drums" min="0" max="1.5" step="0.05"><span class="hint stemV" data-k="drums" style="width:46px;font-family:var(--mono);text-align:right"></span></div>
+          <div class="row"><label style="width:62px">Bass</label><input type="range" class="stemS" data-k="bass" min="0" max="1.5" step="0.05"><span class="hint stemV" data-k="bass" style="width:46px;font-family:var(--mono);text-align:right"></span></div>
+          <div class="row"><label style="width:62px">Other</label><input type="range" class="stemS" data-k="other" min="0" max="1.5" step="0.05"><span class="hint stemV" data-k="other" style="width:46px;font-family:var(--mono);text-align:right"></span></div>
+        </div></div></div>
+    <div class="row"><label style="width:70px">Width</label><input type="range" id="width" min="0" max="1.6" step="0.05"><span id="widthV" class="hint" style="width:50px"></span></div>
+    <div class="row"><label style="width:70px" title="Two speakers only: crosstalk cancellation makes the sound reach beyond the speakers">3D stage</label><input type="range" id="stage" min="0" max="1" step="0.05"><span id="stageV" class="hint" style="width:56px;font-family:var(--mono);text-align:right"></span></div>
+    <div class="row"><label style="width:70px" title="360° mode: slowly circles the surround and height field around you">Spin</label><input type="range" id="orbit" min="-45" max="45" step="1"><span id="orbitV" class="hint" style="width:56px;font-family:var(--mono);text-align:right"></span></div>
+    <div class="hint" id="modeHint" style="margin:-2px 0 10px"></div>
+    <div class="row"><label style="width:70px" title="Windows keeps a separate volume for every speaker. Set them all equal so this app is the only volume control.">Speakers</label><input type="range" id="unify" min="20" max="100" step="5" value="80"><span id="unifyV" class="hint" style="width:56px;font-family:var(--mono);text-align:right">80%</span><button id="btnUnify" style="padding:3px 10px">Match</button></div>
+    <div class="hint" id="devVols" style="font-family:var(--mono);font-size:11px;margin-bottom:10px"></div>
+    <div class="row">
+      <label><input type="checkbox" id="bassMgmt"> Bass management</label>
+      <span class="hint">small speakers (Echo/Nest dots) are filtered at</span>
+      <input type="number" id="xover" min="60" max="200" step="10" style="width:64px"><span class="hint">Hz; bass goes to “bass” speakers</span>
+    </div>
+  </div>
+
+  <div class="card" style="margin-bottom:14px">
+    <h2>Available devices <span style="display:flex;gap:6px"><button id="btnFindNew" style="padding:3px 10px" title="Finds NEW speakers in pairing mode. Windows can't discover them while streaming, so this pauses your connected speakers for about 25 s, then reconnects them.">Find new speakers</button><button id="btnSearchAll" style="padding:3px 10px" title="Checks which Bluetooth devices are on and finds new ones in pairing mode">Search all</button></span></h2>
+    <div class="tabs" id="devTabs"></div>
+    <div class="row" id="btBar" style="display:none">
+      <button id="btAll" style="padding:3px 10px">Select all</button>
+      <button id="btConnect" class="primary" style="padding:3px 10px">Connect selected</button>
+      <button id="btAdd" class="primary" style="padding:3px 10px">Add selected to room</button>
+    </div>
+    <div class="hint" id="btMsg" style="margin-bottom:8px"></div>
+    <div id="devList"></div>
+    <div class="row" style="margin:10px 0 0">
+      <input type="text" id="autoName" placeholder="Speaker name, e.g. Samsung" style="flex:1;min-width:140px">
+      <button id="btnAuto" class="primary" title="Waits up to 3 minutes for that speaker to appear in pairing mode, then pairs it, enables stereo and adds it to the room. Your other speakers pause meanwhile.">Auto-connect &amp; add</button>
+    </div>
+    <div class="row" style="margin:8px 0 0"><label><input type="checkbox" id="showSaved"> show saved Bluetooth devices that are not detected</label></div>
+    <div class="hint" style="margin-top:8px">Bluetooth, USB, HDMI / optical and built-in outputs all join the synchronised room. New Bluetooth speaker: put it in pairing mode first (Alexa: "Alexa, pair" · Google/Nest: "Hey Google, Bluetooth pairing" · others: hold the Bluetooth button).</div>
+  </div>
+
+  <div class="card" style="margin-bottom:14px">
+    <h2>Speakers <button id="btnAdd" style="float:right;padding:3px 10px">+ add</button></h2>
+    <div id="spkList"></div>
+  </div>
+
+  <div class="card">
+    <h2>Calibration</h2>
+    <div class="row">
+      <label>Microphone</label><select id="mic" style="flex:1"></select>
+    </div>
+    <div class="row">
+      <button id="btnCal" class="primary">Match speakers now</button>
+      
+      <button id="btnLevel" class="primary" title="About 20 seconds: each speaker plays a short soft sound in turn; the laptop microphone (put it where you sit) compares their loudness and the app evens them out.">Balance volumes</button>
+      <button id="btnSync" title="Plays clicks on all speakers at once">Sync test</button>
+      <button id="btnCalClear">Clear</button>
+      <label style="margin-left:auto"><input type="checkbox" id="autoMatch"> match automatically on Start</label>
+    </div>
+    <div class="row">
+      <label title="Shrinks the safety buffer from 90 ms to 40 ms. Lowers the delay a little; may cause tiny dropouts on weak Bluetooth links."><input type="checkbox" id="lowLat"> low-latency (video) mode</label>
+    </div>
+    <div class="hint" id="calMsg" style="margin-bottom:8px"></div>
+    <div class="hint" id="latInfo" style="margin-bottom:8px;font-family:var(--mono);font-size:11.5px"></div>
+    <div class="row">
+      <input type="text" id="videoPath" placeholder="Video file path or link (https://…)" style="flex:1;min-width:160px">
+      <button id="btnVideo" class="primary" title="Opens VLC with the audio shifted so sound and picture line up">Play in VLC, synced</button>
+    </div>
+    <div class="row" style="display:none">
+    </div>
+    <div class="hint">Matching runs by itself the first time you press Start. Keep the laptop (its microphone) at your listening spot, set each speaker to a moderate volume, and keep the room quiet for about 20 seconds. Each speaker plays a chirp; the app measures its Bluetooth delay and loudness, aligns and levels them all, then re-checks and fine-tunes.</div>
+  </div>
+</section>
+</main>
+
+<script>
+let cfg=null, devices={outputs:[],inputs:[]}, status={}, running=false, selected=null;
+const $=s=>document.querySelector(s);
+const api=(p,m='GET',b)=>fetch(p,{method:m,headers:{'Content-Type':'application/json'},body:b?JSON.stringify(b):undefined}).then(async r=>{if(!r.ok){let e=await r.json().catch(()=>({}));throw new Error(e.detail||r.statusText)}return r.json()});
+let saveT=null;
+function save(){clearTimeout(saveT);saveT=setTimeout(()=>api('/api/config','PUT',cfg).then(r=>{if(r&&r.config&&!drag){cfg=r.config;renderAll()}}).catch(e=>flash(e.message)),250)}
+function flash(m){const w=$('#warnings');w.innerHTML=`<div class="warnbox">${esc(m)}</div>`;setTimeout(()=>renderWarn(),4000)}
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+const PRESETS={
+ stereo:[[-1.5,2.5],[1.5,2.5]],
+ corners:[[-2.5,2.5],[2.5,2.5],[-2.5,-2.5],[2.5,-2.5]],
+ five:[[-2.2,2.6],[2.2,2.6],[0,2.9],[-2.6,-2.2],[2.6,-2.2],[1.2,2.9]],
+ eight:[[-2.6,2.6],[2.6,2.6],[0,3],[-3,0],[3,0],[-2.6,-2.6],[2.6,-2.6],[0,-3]]
+};
+function applyPreset(k){
+  const pts=PRESETS[k], old=cfg.speakers;
+  cfg.speakers=pts.map((p,i)=>{const o=old[i];return Object.assign(o?{...o}:newSpk(i+1),{x:p[0],y:p[1]})});
+  if(k==='five') cfg.speakers[5].bass=true, cfg.speakers[5].name='Bass';
+  cfg.listener={x:0,y:0};
+  renderAll();save();
+}
+function newSpk(i){return {id:'s'+Date.now().toString(36)+i,name:'Speaker '+i,device:'',x:0,y:1.5,gain_db:0,trim_ms:0,latency_ms:0,small:false,bass:false,enabled:true,measured_ms:null,auto_gain_db:0}}
+
+/* ---------- room canvas ---------- */
+const cv=$('#room'),cx=cv.getContext('2d');const R=4.2;
+const toPx=(x,y)=>[(x+R)/(2*R)*cv.width,(R-y)/(2*R)*cv.height];
+const toM=(px,py)=>[px/cv.width*2*R-R,R-py/cv.height*2*R];
+let drag=null,peaks={};
+const isOffline=s=>!!s.device&&!devices.outputs.some(o=>o.name===s.device);
+function draw(){
+  const W=cv.width;cx.clearRect(0,0,W,W);
+  cx.strokeStyle='rgba(255,255,255,.035)';cx.lineWidth=1;cx.font='22px system-ui';cx.fillStyle='#4a4a55';
+  for(let m=-4;m<=4;m++){let[a,b]=toPx(m,-R),[c,d]=toPx(m,R);cx.beginPath();cx.moveTo(a,b);cx.lineTo(c,d);cx.stroke();[a,b]=toPx(-R,m);[c,d]=toPx(R,m);cx.beginPath();cx.moveTo(a,b);cx.lineTo(c,d);cx.stroke()}
+  cx.fillText('FRONT',W/2-32,30);
+  if(!cfg)return;
+  const [lx,ly]=toPx(cfg.listener.x,cfg.listener.y);
+  for(const r of [1,2,3]){cx.beginPath();cx.arc(lx,ly,r/(2*R)*W,0,7);cx.strokeStyle='rgba(110,231,192,.10)';cx.stroke()}
+  for(const s of cfg.speakers){
+    if(s.enabled===false||isOffline(s))continue;const [px,py]=toPx(s.x,s.y);
+    cx.strokeStyle='rgba(110,231,192,.14)';cx.setLineDash([6,8]);cx.beginPath();cx.moveTo(lx,ly);cx.lineTo(px,py);cx.stroke();cx.setLineDash([]);
+  }
+  for(const s of cfg.speakers){
+    if(s.enabled===false||isOffline(s))continue;const [px,py]=toPx(s.x,s.y);const pk=peaks[s.id]||0;
+    const live=status.speakers&&status.speakers[s.id];
+    const g=cx.createRadialGradient(px,py,4,px,py,34+pk*70);g.addColorStop(0,`rgba(110,231,192,${.18+pk*.6})`);g.addColorStop(1,'rgba(110,231,192,0)');
+    cx.fillStyle=g;cx.beginPath();cx.arc(px,py,34+pk*70,0,7);cx.fill();
+    cx.fillStyle=live?'#6ee7c0':(s.device?'#4d6b62':'#33333b');cx.strokeStyle=selected===s.id?'#fff':'#08080a';cx.lineWidth=3;
+    cx.beginPath();cx.arc(px,py,s.small?13:18,0,7);cx.fill();cx.stroke();
+    cx.fillStyle='#b5b5c0';cx.font='20px system-ui';cx.textAlign='center';cx.fillText(s.name+(s.bass?' ♪':''),px,py+(s.small?34:40));cx.textAlign='left';
+  }
+  cx.fillStyle='#ffb454';cx.shadowColor='#ffb454';cx.shadowBlur=18;cx.beginPath();cx.arc(lx,ly,13,0,7);cx.fill();cx.shadowBlur=0;cx.fillStyle='#08080a';cx.font='bold 18px system-ui';cx.fillText('☺',lx-7,ly+6);
+  cx.fillStyle='#ffb454';cx.font='18px system-ui';cx.textAlign='center';cx.fillText('you',lx,ly+32);cx.textAlign='left';
+}
+function hit(px,py){
+  const [lx,ly]=toPx(cfg.listener.x,cfg.listener.y);
+  if(Math.hypot(px-lx,py-ly)<24)return{k:'me'};
+  for(const s of cfg.speakers){if(isOffline(s))continue;const[a,b]=toPx(s.x,s.y);if(Math.hypot(px-a,py-b)<28)return{k:'s',s}}
+}
+function evPos(e){const r=cv.getBoundingClientRect();return[(e.clientX-r.left)/r.width*cv.width,(e.clientY-r.top)/r.height*cv.height]}
+cv.onpointerdown=e=>{const[p,q]=evPos(e);const h=hit(p,q);if(h){drag=h;if(h.s)selected=h.s.id;cv.setPointerCapture(e.pointerId);cv.style.cursor='grabbing'}};
+cv.onpointermove=e=>{if(!drag)return;const[p,q]=evPos(e);let[x,y]=toM(p,q);x=Math.round(Math.max(-R+.2,Math.min(R-.2,x))*20)/20;y=Math.round(Math.max(-R+.2,Math.min(R-.2,y))*20)/20;
+  if(drag.k==='me')cfg.listener={x,y};else{drag.s.x=x;drag.s.y=y}draw()};
+cv.onpointerup=()=>{if(drag){drag=null;cv.style.cursor='grab';renderList();save()}};
+
+
+/* ---------- speaker count & placement ---------- */
+function ringPos(i,n,r=2.6){const a=(-45+360*i/n)*Math.PI/180;return[Math.round(Math.sin(a)*r*20)/20,Math.round(Math.cos(a)*r*20)/20]}
+function addSpeaker(){
+  const sp=cfg.speakers,n=sp.length+1,s=newSpk(n);
+  // place new speaker in the biggest angular gap around the listener
+  const angs=sp.map(q=>Math.atan2(q.x-cfg.listener.x,q.y-cfg.listener.y)).sort((a,b)=>a-b);
+  let best=0,at=0;
+  if(!angs.length){at=0;best=1}else for(let i=0;i<angs.length;i++){const a=angs[i],b=i+1<angs.length?angs[i+1]:angs[0]+2*Math.PI,g=b-a;if(g>best){best=g;at=a+g/2}}
+  s.x=Math.round((cfg.listener.x+Math.sin(at)*2.6)*20)/20;s.y=Math.round((cfg.listener.y+Math.cos(at)*2.6)*20)/20;
+  s.x=Math.max(-R+.3,Math.min(R-.3,s.x));s.y=Math.max(-R+.3,Math.min(R-.3,s.y));
+  sp.push(s);
+}
+function removeSpeaker(){
+  if(cfg.speakers.length<=1)return;
+  let i=cfg.speakers.length-1;
+  for(let k=cfg.speakers.length-1;k>=0;k--){if(!cfg.speakers[k].device){i=k;break}}   // prefer an unassigned one
+  cfg.speakers.splice(i,1);
+}
+function setCount(n){n=Math.max(1,Math.min(16,n));while(cfg.speakers.length<n)addSpeaker();while(cfg.speakers.length>n)removeSpeaker();renderAll();save()}
+$('#cntPlus').onclick=()=>setCount(cfg.speakers.length+1);
+$('#cntMinus').onclick=()=>setCount(cfg.speakers.length-1);
+$('#btnRing').onclick=()=>{const n=cfg.speakers.length;cfg.speakers.forEach((s,i)=>{[s.x,s.y]=ringPos(i,n)});cfg.listener={x:0,y:0};renderAll();save()};
+
+/* ---------- controls ---------- */
+function fillRanges(root=document){root.querySelectorAll('input[type=range]').forEach(r=>{r.style.setProperty('--p',((r.value-r.min)/(r.max-r.min)*100)+'%')})}
+document.addEventListener('input',e=>{if(e.target.type==='range')fillRanges(e.target.parentElement)});
+function moveThumb(){const seg=$('#mode'),on=seg.querySelector('button.on'),t=seg.querySelector('.thumb');if(on){t.style.width=on.offsetWidth+'px';t.style.transform=`translateX(${on.offsetLeft}px)`}}
+window.addEventListener('resize',moveThumb);
+function renderControls(){
+  document.querySelectorAll('#mode button').forEach(b=>b.classList.toggle('on',b.dataset.m===cfg.mode));
+  $('#master').value=cfg.master_db;$('#masterV').textContent=cfg.master_db+' dB';
+  $('#width').value=cfg.width;$('#widthV').textContent=Math.round(cfg.width*100)+'%';
+  $('#stage').value=cfg.stage||0;$('#stageV').textContent=Math.round((cfg.stage||0)*100)+'%';
+  $('#orbit').value=cfg.orbit_dps||0;$('#orbitV').textContent=(cfg.orbit_dps||0)+'°/s';
+  $('#masterMute').classList.toggle('on',!!cfg.master_mute);$('#masterMute').textContent=cfg.master_mute?'Muted':'Mute';
+  $('#modeHint').textContent=({surround360:'360° bed around you + height cues. Best with 3+ speakers spread around the room.',immersive:'Spreads stereo/5.1 over all speakers with derived centre and surround.',stereo:'Left speakers play the left channel, right speakers the right. 3D stage widens a 2-speaker pair.',mono:'Same sound from every speaker (party / multi-room).'})[cfg.mode]||'';
+  $('#bassMgmt').checked=cfg.bass_mgmt;$('#autoMatch').checked=cfg.auto_match!==false;$('#lowLat').checked=!!cfg.low_latency;$('#xover').value=cfg.crossover_hz;
+  document.querySelectorAll('#style button').forEach(b=>b.classList.toggle('on',b.dataset.s===(cfg.style||'off')));$('#styleAmt').value=cfg.style_amt??1;$('#styleAmtV').textContent=Math.round((cfg.style_amt??1)*100)+'%';
+  const sg=cfg.stem_gains||{};$('#stemsOn').checked=!!cfg.stems_on;$('#stemBox').style.display=cfg.stems_on?'block':'none';document.querySelectorAll('#stemLat button').forEach(b=>b.classList.toggle('on',b.dataset.l===(cfg.stem_latency||'fast')));
+  document.querySelectorAll('.stemS').forEach(r=>{const v=sg[r.dataset.k]??1;r.value=v;document.querySelector('.stemV[data-k='+r.dataset.k+']').textContent=Math.round(v*100)+'%'});
+  fillRanges();moveThumb();const mic=$('#mic');mic.innerHTML='<option value="">Default microphone</option>'+devices.inputs.map(d=>`<option ${d.name===cfg.mic_device?'selected':''}>${esc(d.name)}</option>`).join('');
+}
+$('#style').onclick=e=>{const v=e.target.dataset.s;if(v){cfg.style=v;renderControls();save()}};
+$('#styleAmt').oninput=e=>{cfg.style_amt=+e.target.value;$('#styleAmtV').textContent=Math.round(cfg.style_amt*100)+'%';save()};
+$('#stemsOn').onchange=e=>{cfg.stems_on=e.target.checked;renderControls();save()};
+document.querySelectorAll('.stemS').forEach(r=>r.oninput=e=>{cfg.stem_gains=cfg.stem_gains||{};cfg.stem_gains[r.dataset.k]=+r.value;document.querySelector('.stemV[data-k='+r.dataset.k+']').textContent=Math.round(r.value*100)+'%';save()});
+$('#stemLat').onclick=e=>{const l=e.target.dataset.l;if(l){cfg.stem_latency=l;renderControls();save()}};
+$('#stemPre').onclick=e=>{const p=e.target.dataset.p;if(!p)return;const P={full:[1,1,1,1],karaoke:[0,1,1,1],acapella:[1,0,0,0],beat:[0,1,1,0],nodrums:[1,0,1,1]}[p];cfg.stem_gains={vocals:P[0],drums:P[1],bass:P[2],other:P[3]};if(p==='beat')cfg.stem_gains={vocals:0,drums:1,bass:1,other:0};if(p==='nodrums')cfg.stem_gains={vocals:1,drums:0,bass:1,other:1};renderControls();save()};
+$('#mode').onclick=e=>{const m=e.target.dataset.m;if(m){cfg.mode=m;renderControls();save()}};
+$('#master').oninput=e=>{cfg.master_db=+e.target.value;$('#masterV').textContent=cfg.master_db+' dB';save()};
+$('#width').oninput=e=>{cfg.width=+e.target.value;$('#widthV').textContent=Math.round(cfg.width*100)+'%';save()};
+$('#stage').oninput=e=>{cfg.stage=+e.target.value;$('#stageV').textContent=Math.round(cfg.stage*100)+'%';save()};
+$('#orbit').oninput=e=>{cfg.orbit_dps=+e.target.value;$('#orbitV').textContent=cfg.orbit_dps+'°/s';save()};
+$('#masterMute').onclick=()=>{cfg.master_mute=!cfg.master_mute;renderControls();save()};
+$('#unify').oninput=e=>{$('#unifyV').textContent=e.target.value+'%'};
+async function loadDevVols(){try{const r=await api('/api/device_volumes');$('#devVols').textContent=r.volumes.length?'Windows device volumes: '+r.volumes.map(v=>`${shortName(v.device)} ${Math.round(v.volume*100)}%${v.muted?' (muted)':''}`).join(' · '):''}catch(e){}}
+$('#btnUnify').onclick=async()=>{try{await api('/api/unify_volumes','POST',{level:+$('#unify').value/100});await loadDevVols()}catch(e){flash(e.message)}};
+$('#bassMgmt').onchange=e=>{cfg.bass_mgmt=e.target.checked;save()};
+$('#xover').onchange=e=>{cfg.crossover_hz=+e.target.value;save()};
+$('#lowLat').onchange=e=>{cfg.low_latency=e.target.checked;save()};
+$('#autoMatch').onchange=e=>{cfg.auto_match=e.target.checked;save()};
+$('#mic').onchange=e=>{cfg.mic_device=e.target.value;save()};
+document.querySelectorAll('[data-preset]').forEach(b=>b.onclick=()=>applyPreset(b.dataset.preset));
+$('#btnAdd').onclick=()=>{cfg.speakers.push(newSpk(cfg.speakers.length+1));renderAll();save()};
+
+function renderList(){
+  const open=new Set([...document.querySelectorAll('#spkList details[open]')].map(d=>d.dataset.id));
+  $('#spkList').innerHTML=cfg.speakers.map(s=>{
+    const opts=['<option value="">— choose device —</option>'].concat(devices.outputs.map(d=>`<option value="${esc(d.name)}" ${d.name===s.device?'selected':''}>${esc(d.name)}${d.hands_free?'  ⚠ call-mode':''}</option>`));
+    if(s.device&&!devices.outputs.some(d=>d.name===s.device))opts.push(`<option value="${esc(s.device)}" selected>${esc(s.device)} (offline)</option>`);
+    const off=isOffline(s);
+    return `<details class="spk ${s.enabled===false||off?'off':''}" data-id="${s.id}" ${open.has(s.id)?'open':''}>
+      <summary><span class="dot" id="dot-${s.id}"></span><b>${esc(s.name)}</b>${off?'<span class="pill" style="color:var(--warn)" title="Not available right now (off, out of power or unplugged). It rejoins automatically when it is back.">offline</span>':''}
+        <span class="meter"><i id="m-${s.id}"></i></span>
+        <span class="hint" id="info-${s.id}">${s.measured_ms!=null?s.measured_ms+' ms':''}</span>
+        ${off?'':`<input type="range" class="mini" data-f="gain_db" min="-24" max="12" step="0.5" value="${s.gain_db}" title="Speaker volume ${s.gain_db} dB">
+        <button class="ms ${s.mute?'on':''}" data-act="mute" data-id="${s.id}" title="Mute this speaker">M</button><button class="ms solo ${s.solo?'on':''}" data-act="solo" data-id="${s.id}" title="Play only this speaker">S</button>`}
+        ${off?`<button class="danger" data-act="del" data-id="${s.id}" style="padding:2px 9px">Remove</button>`:`<button data-act="test" data-id="${s.id}" style="padding:2px 9px">Test</button>`}</summary>
+      <div style="margin-top:10px">
+        <div class="row"><input type="text" data-f="name" value="${esc(s.name)}" style="width:140px"><select data-f="device" style="flex:1">${opts.join('')}</select></div>
+        <div class="row">
+          <label><input type="checkbox" data-f="enabled" ${s.enabled!==false?'checked':''}> on</label>
+          <label title="Echo/Nest dot, phone-size: can't do deep bass"><input type="checkbox" data-f="small" ${s.small?'checked':''}> small</label>
+          <label title="Gets the bass from small speakers"><input type="checkbox" data-f="bass" ${s.bass?'checked':''}> bass</label>
+          <button class="danger" data-act="del" data-id="${s.id}" style="margin-left:auto;padding:2px 9px">remove</button>
+        </div>
+        <div class="grid2">
+          <div><label>Gain ${s.gain_db} dB${s.auto_gain_db?` (auto ${s.auto_gain_db>0?'+':''}${s.auto_gain_db})`:''}</label><input type="range" data-f="gain_db" min="-12" max="12" step="0.5" value="${s.gain_db}"></div>
+          <div><label title="Plus = this speaker plays later. Push the speaker you hear FIRST later.">Timing nudge ${s.trim_ms} ms (+ = later)</label><input type="range" data-f="trim_ms" min="-100" max="500" step="5" value="${s.trim_ms}"></div>
+          <div><label>Bluetooth latency (ms), if not calibrated</label><input type="number" data-f="latency_ms" min="0" max="800" step="10" value="${s.latency_ms}" style="width:90px"></div>
+        </div>
+      </div></details>`}).join('');
+  renderOutputs();
+}
+$('#spkList').addEventListener('input',e=>fieldChange(e));
+$('#spkList').addEventListener('change',e=>fieldChange(e,true));
+function fieldChange(e,commit){
+  const f=e.target.dataset.f;if(!f)return;const id=e.target.closest('details').dataset.id;const s=cfg.speakers.find(x=>x.id===id);
+  let v=e.target.type==='checkbox'?e.target.checked:(e.target.type==='range'||e.target.type==='number')?+e.target.value:e.target.value;
+  if(e.target.type==='text'||e.target.tagName==='SELECT'){if(!commit&&e.target.tagName==='SELECT')return}
+  s[f]=v;
+  if(e.target.type==='range'){const lb=e.target.previousElementSibling;if(lb&&lb.tagName==='LABEL')lb.textContent=lb.textContent.replace(/-?[\d.]+( dB| ms)/,v+'$1');
+    if(f==='gain_db')e.target.closest('details').querySelectorAll('input[data-f=gain_db]').forEach(r=>{if(r!==e.target){r.value=v;const l2=r.previousElementSibling;if(l2&&l2.tagName==='LABEL')l2.textContent=l2.textContent.replace(/-?[\d.]+( dB| ms)/,v+' dB')}});fillRanges(e.target.closest('details'))}
+  if(f==='enabled'||f==='name'&&commit){renderList()}
+  draw();save();
+}
+$('#spkList').addEventListener('click',async e=>{
+  const b=e.target.closest('button');if(!b)return;e.preventDefault();
+  if(b.dataset.act==='test'){try{await api('/api/test/'+b.dataset.id,'POST')}catch(err){flash(err.message)}}
+  if(b.dataset.act==='mute'||b.dataset.act==='solo'){const sp=cfg.speakers.find(x=>x.id===b.dataset.id);sp[b.dataset.act]=!sp[b.dataset.act];
+    if(b.dataset.act==='solo'&&sp.solo)cfg.speakers.forEach(o=>{if(o!==sp)o.solo=false});renderList();fillRanges();save();return}
+    if(b.dataset.act==='del'){cfg.speakers=cfg.speakers.filter(s=>s.id!==b.dataset.id);renderAll();save()}
+});
+
+
+/* ---------- bluetooth ---------- */
+let btDevs=[], btSel=new Set(), btSearching=false, syncUntil=0;
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+function nameMatch(devName,btName){return devName.toLowerCase().includes(btName.toLowerCase())&&!/hands-free/i.test(devName)}
+const outFor=d=>devices.outputs.find(o=>nameMatch(o.name,d.name));
+const inRoom=d=>{const o=outFor(d);return !!o&&cfg.speakers.some(s=>s.device===o.name)};
+function btMsg(t){$('#btMsg').textContent=t||''}
+const KIND_ICON={'Bluetooth':'ᛒ','USB':'⌁','HDMI / DisplayPort':'▭','Optical / S/PDIF':'◉','Built-in / analog':'♫'};
+function shortName(n){const m=n.match(/\((.+)\)\s*$/);return m?m[1]:n}
+const TABS=[['all','All'],['bluetooth','Bluetooth'],['usb','USB'],['hdmi','HDMI / Optical'],['builtin','Built-in / wired']];
+const EMPTY={all:'Nothing available yet. Press Search all.',bluetooth:'No Bluetooth devices available. Switch a speaker on (new ones: pairing mode), then press Search all.',
+  usb:'No USB audio devices connected.',hdmi:'No HDMI / DisplayPort / optical outputs available.',builtin:'No built-in or wired outputs found.'};
+let devTab='all', showSaved=false;
+
+function btRowHtml(d,i){
+  const out=outFor(d),used=inRoom(d);
+  const st=used?'in room':d.connected?(out?'connected':'call mode only — no stereo yet'):d.state==='available'?'in range':d.state==='new'?'new · not paired':'saved · not detected';
+  const col=used||d.connected?'var(--accent)':d.state==='available'?'var(--amber)':'var(--dim)';
+  return `<div class="spk" style="display:flex;gap:9px;align-items:center;flex-wrap:wrap;${d.state==='saved'?'opacity:.62':''}">
+    <input type="checkbox" data-sel="${i}" ${btSel.has(d.id)?'checked':''} aria-label="Select ${esc(d.name)}">
+    <span class="dot" style="background:${col}"></span>
+    <b style="font-weight:550;flex:1;min-width:110px">${esc(d.name)}</b><span class="pill">${KIND_ICON.Bluetooth} Bluetooth</span><span class="hint">${st}</span>
+    ${!d.paired?`<button data-bt="pair" data-i="${i}">Pair</button>`:''}
+    ${d.paired&&!d.connected?`<button data-bt="connect" data-i="${i}">Connect</button>`:''}
+    ${d.connected&&out&&!used?`<button class="primary" data-bt="use" data-i="${i}">Add to room</button>`:''}
+    ${d.connected&&!out?`<button class="primary" data-bt="fix" data-i="${i}" title="Switch this speaker from phone-call audio to stereo">Enable stereo</button>`:''}
+    ${d.connected?`<button data-bt="disconnect" data-i="${i}">Disconnect</button>`:''}
+    ${d.paired?`<button class="danger" data-bt="forget" data-i="${i}" title="Remove pairing">Forget</button>`:''}
+  </div>`;
+}
+function outRowHtml(o,i){
+  const used=cfg.speakers.some(s=>s.device===o.name);
+  return `<div class="spk" style="display:flex;gap:9px;align-items:center;flex-wrap:wrap">
+    <span class="dot" style="background:var(--accent)"></span>
+    <b style="font-weight:550;flex:1;min-width:120px">${esc(o.name)}</b>
+    <span class="pill" title="How it is connected">${KIND_ICON[o.kind]||''} ${esc(o.kind)}</span>
+    ${o.default?'<span class="hint" title="Windows plays here, so Halo Room listens to it. Use it as the input, not as a speaker.">input · listening here</span>'
+      :used?'<span class="hint">in room ✓</span>':`<button class="primary" data-out="${i}">Add to room</button>`}
+  </div>`;
+}
+function devRows(){
+  const rows=[];
+  btDevs.forEach((d,i)=>{
+    if(d.state==='saved'&&!d.connected&&!showSaved)return;
+    rows.push({type:'bluetooth',order:d.connected?0:d.state==='available'?1:d.state==='new'?2:5,html:btRowHtml(d,i)});
+  });
+  const outs=devices.outputs.filter(o=>!o.hands_free);
+  outs.forEach((o,i)=>{
+    if(o.kind==='Bluetooth'&&btDevs.some(d=>nameMatch(o.name,d.name)))return;   // shown in its Bluetooth row
+    const type=o.kind==='USB'?'usb':(o.kind==='HDMI / DisplayPort'||o.kind==='Optical / S/PDIF')?'hdmi':'builtin';
+    rows.push({type,order:1,html:outRowHtml(o,i)});
+  });
+  return rows;
+}
+function renderDevices(){
+  const rows=devRows();
+  const cnt=t=>t==='all'?rows.length:rows.filter(r=>r.type===t).length;
+  $('#devTabs').innerHTML=TABS.map(([t,l])=>`<button class="tab ${devTab===t?'on':''}" data-tab="${t}">${l}<span>${cnt(t)}</span></button>`).join('');
+  const vis=rows.filter(r=>devTab==='all'||r.type===devTab).sort((a,b)=>a.order-b.order);
+  $('#btBar').style.display=vis.some(r=>r.type==='bluetooth')?'flex':'none';
+  $('#devList').innerHTML=vis.length?vis.map(r=>r.html).join(''):`<div class="hint">${EMPTY[devTab]}</div>`;
+  fillRanges($('#devList'));
+}
+function renderBt(){renderDevices()}
+function renderOutputs(){renderDevices()}
+$('#devTabs').addEventListener('click',e=>{const b=e.target.closest('button[data-tab]');if(b){devTab=b.dataset.tab;renderDevices()}});
+$('#showSaved').onchange=e=>{showSaved=e.target.checked;renderDevices()};
+const btAutoFixed=new Set();
+async function refreshBt(){
+  const r=await api('/api/bt/scan?seconds=0','POST');
+  const byId=new Map(r.devices.map(d=>[d.id,d]));
+  btDevs=btDevs.map(d=>{const n=byId.get(d.id);return n?{...d,paired:n.paired,connected:n.connected,state:n.connected?'connected':(d.state==='connected'?'available':d.state)}:d});
+  r.devices.filter(d=>d.connected&&!btDevs.some(x=>x.id===d.id)).forEach(d=>btDevs.push(d));
+  devices=await api('/api/devices');renderBt();renderList();
+  for(const d of btDevs){if(d.connected&&!outFor(d)&&!btAutoFixed.has(d.id)){btAutoFixed.add(d.id);api('/api/bt/connect','POST',{id:d.id}).catch(()=>{})}}}
+async function btSearch(secs=10){
+  btSearching=true;btMsg('Looking for devices that are on and in range… (~10 s)');
+  try{const r=await api('/api/bt/scan?seconds='+secs,'POST');btDevs=r.devices;devices=await api('/api/devices');renderBt();renderList();
+      const n=btDevs.filter(d=>!d.paired).length;const live=btDevs.filter(d=>d.state!=='saved').length;btMsg(`${live} available${n?` (${n} new)`:''} · ${btDevs.length-live} saved on this PC`)}
+  catch(e){flash(e.message);btMsg('')}
+  btSearching=false;
+}
+async function btDo(act,d){
+  // pair first if needed, then connect
+  if(act==='connect'&&!d.paired){const r=await api('/api/bt/pair','POST',{id:d.id});if(!r.ok)throw new Error(d.name+': '+r.message);return}
+  const r=await api('/api/bt/'+act,'POST',{id:d.id});if(!r.ok)throw new Error(d.name+': '+r.message);
+}
+async function waitForEndpoints(list,tries=10){
+  for(let k=0;k<tries;k++){await sleep(1500);await refreshBt();
+    if(list.every(d=>{const f=btDevs.find(x=>x.id===d.id);return f&&f.connected&&outFor(f)}))return true}
+  return false;
+}
+function addToRoom(list){
+  let n=0;
+  for(const d of list){
+    const out=outFor(d);if(!out||inRoom(d))continue;
+    let slot=cfg.speakers.find(s=>!s.device);
+    if(!slot){addSpeaker();slot=cfg.speakers[cfg.speakers.length-1];slot.name=d.name}
+    else if(/^(Speaker \d+|Front|Rear|Bass)/.test(slot.name)&&cfg.speakers.length&&!slot.device)slot.name=d.name;
+    slot.device=out.name;slot.small=/echo|alexa|nest|home mini|dot/i.test(d.name);n++;
+  }
+  renderAll();renderBt();save();return n;
+}
+$('#btAll').onclick=()=>{const all=btSel.size<btDevs.length;btSel=new Set(all?btDevs.map(d=>d.id):[]);renderBt()};
+$('#btConnect').onclick=async()=>{
+  const list=btDevs.filter(d=>btSel.has(d.id));if(!list.length){btMsg('Select devices first');return}
+  const b=$('#btConnect');b.disabled=true;btMsg(`Connecting ${list.length}…`);
+  const res=await Promise.allSettled(list.map(d=>btDo('connect',d)));   // all at once
+  res.filter(r=>r.status==='rejected').forEach(r=>flash(r.reason.message));
+  await refreshBt();
+  const live=btDevs.filter(d=>btSel.has(d.id));
+  const ok=await waitForEndpoints(live.filter(d=>d.paired||true));
+  btMsg(ok?'All connected ✓':'Some are still connecting — press Search again in a moment');
+  b.disabled=false;
+};
+$('#btAdd').onclick=()=>{
+  const list=btDevs.filter(d=>btSel.has(d.id)&&d.connected);
+  if(!list.length){btMsg('Select connected devices first');return}
+  btMsg(`${addToRoom(list)} added to the room — drag them where they stand`);
+};
+$('#devList').addEventListener('change',e=>{const i=e.target.dataset.sel;if(i===undefined)return;const id=btDevs[+i].id;e.target.checked?btSel.add(id):btSel.delete(id)});
+$('#devList').addEventListener('click',async e=>{
+  const b=e.target.closest('button[data-bt]');if(!b)return;const d=btDevs[+b.dataset.i],act=b.dataset.bt;
+  if(act==='use'){addToRoom([d]);return}
+  if(act==='fix'){b.disabled=true;b.textContent='…';
+    try{await btDo('connect',{...d,paired:true});await waitForEndpoints([d],8)}catch(err){flash(err.message)}
+    await refreshBt();return}
+  b.disabled=true;b.textContent='…';
+  try{await btDo(act,d);if(act==='connect')await waitForEndpoints([d],6);else await sleep(800)}catch(err){flash(err.message)}
+  await refreshBt();
+});
+
+
+$('#devList').addEventListener('click',e=>{
+  const b=e.target.closest('button[data-out]');if(!b)return;
+  const o=devices.outputs.filter(x=>!x.hands_free)[+b.dataset.out];if(!o)return;
+  let slot=cfg.speakers.find(s=>!s.device);
+  if(!slot){addSpeaker();slot=cfg.speakers[cfg.speakers.length-1]}
+  slot.name=shortName(o.name);slot.device=o.name;
+  renderAll();save();
+});
+
+
+$('#btnAuto').onclick=async()=>{
+  const n=$('#autoName').value.trim();if(!n){flash('Type part of the speaker name first');return}
+  const b=$('#btnAuto');b.disabled=true;b.textContent='Waiting for it…';btSearching=true;
+  btMsg(`Put "${n}" in pairing mode now. Waiting up to 3 minutes; your other speakers are paused meanwhile.`);
+  try{const r=await api('/api/bt/auto_pair','POST',{name:n,minutes:3});
+    if(r.ok){devices=await api('/api/devices');const o=devices.outputs.find(x=>x.name===r.output);
+      if(o&&!cfg.speakers.some(s=>s.device===o.name)){let slot=cfg.speakers.find(s=>!s.device);if(!slot){addSpeaker();slot=cfg.speakers[cfg.speakers.length-1]}
+        slot.name=shortName(o.name).replace(/^\[AV\]\s*/,'');slot.device=o.name;renderAll();save()}
+      btMsg(`${r.name} connected and added to the room. Press Start.`)}
+    else btMsg(r.message)}catch(e){flash(e.message);btMsg('')}
+  btSearching=false;b.disabled=false;b.textContent='Auto-connect & add';refreshBt().catch(()=>{});
+};
+$('#btnFindNew').onclick=async()=>{
+  const b=$('#btnFindNew');b.disabled=true;b.textContent='Searching…';btSearching=true;
+  btMsg('Pausing your connected speakers for ~25 s to look for new ones… keep the new speaker in pairing mode.');
+  try{const r=await api('/api/bt/find_new','POST');
+      btDevs=btDevs.filter(d=>d.state!=='new');
+      r.devices.forEach(d=>{if(!btDevs.some(x=>x.id===d.id))btDevs.push(d)});
+      devTab='all';renderDevices();
+      btMsg(r.devices.length?`Found ${r.devices.length} new: ${r.devices.map(d=>d.name).join(', ')}. Press Pair. Your speakers were reconnected.`:'No new speakers found. Make sure it is in pairing mode and close to the PC. Your speakers were reconnected.');
+  }catch(e){flash(e.message);btMsg('')}
+  btSearching=false;b.disabled=false;b.textContent='Find new speakers';
+  setTimeout(()=>refreshBt().catch(()=>{}),6000);
+};
+$('#btnSearchAll').onclick=async()=>{
+  const b=$('#btnSearchAll');b.disabled=true;b.textContent='Searching…';
+  await Promise.allSettled([btSearch(10)]);
+  b.disabled=false;b.textContent='Search all';
+};
+
+/* ---------- run / status ---------- */
+$('#btnStart').onclick=async()=>{
+  $('#btnStart').disabled=true;
+  try{ if(running){await api('/api/stop','POST')} else {await api('/api/config','PUT',cfg);await api('/api/start','POST')} }
+  catch(e){flash(e.message)}
+  $('#btnStart').disabled=false;
+};
+$('#btnCal').onclick=async()=>{try{await api('/api/config','PUT',cfg);await api('/api/calibrate','POST')}catch(e){flash(e.message)}};
+$('#btnVideo').onclick=async()=>{
+  const v=$('#videoPath').value.trim();if(!v){flash('Paste a video file path or link first');return}
+  try{const r=await api('/api/play_video','POST',{path:v});$('#calMsg').textContent=`Opened in VLC with audio ${r.audio_desync_ms} ms (lip-sync applied).`;syncUntil=Date.now()+8000}catch(e){flash(e.message)}
+};
+$('#btnLevel').onclick=async()=>{try{await api('/api/config','PUT',cfg);await api('/api/calibrate_level','POST')}catch(e){flash(e.message)}};
+$('#btnSync').onclick=async()=>{try{await api('/api/test_all','POST');syncUntil=Date.now()+9000;$('#calMsg').textContent='Playing 8 clicks on all speakers — one sharp click = matched; a double click = nudge the one you hear first, later.'}catch(e){flash(e.message)}};
+$('#btnCalClear').onclick=async()=>{const r=await api('/api/calibrate/clear','POST');cfg=r.config;renderAll()};
+let lastWarn='';
+function renderWarn(){
+  const w=(status.warnings||[]);
+  const html=w.map(x=>`<div class="warnbox">${esc(x)}${/sending all sound/.test(x)?' <button class="primary" data-fixdef="1" style="margin-top:8px;display:block">Switch Windows output to the laptop speakers and start</button>':''}</div>`).join('');
+  if(html!==lastWarn){lastWarn=html;$('#warnings').innerHTML=html}   // only touch the DOM when it changed, so clicks are not lost
+}
+$('#warnings').addEventListener('click',async e=>{
+  const b=e.target.closest('button[data-fixdef]');if(!b)return;
+  b.disabled=true;b.textContent='Switching…';
+  try{const r=await api('/api/use_laptop_speakers','POST');await api('/api/config','PUT',cfg);await api('/api/start','POST');flash('Windows output is now '+r.name+'. Started.')}
+  catch(err){flash(err.message)}
+});
+
+function connect(){
+  const ws=new WebSocket(`ws://${location.host}/ws`);
+  ws.onmessage=ev=>{
+    const d=JSON.parse(ev.data);status=d.status;running=status.running;
+    $('#btnStart').textContent=running?'Stop':'Start';
+    const st=$('#stState');st.textContent=running?'playing':'stopped';st.className='pill '+(running?'ok':'');
+    $('#stInfo').textContent=running?`capturing “${status.capture.replace(' [Loopback]','')}” · ${status.channels}ch ${status.rate/1000} kHz · input ${Math.round(status.in_peak*100)}%`:'';
+    for(const s of cfg?cfg.speakers:[]){
+      const L=status.speakers&&status.speakers[s.id];peaks[s.id]=L?L.peak:0;
+      const m=document.getElementById('m-'+s.id);if(m)m.style.width=Math.min(100,(L?L.peak:0)*120)+'%';
+      const dot=document.getElementById('dot-'+s.id);if(dot)dot.style.background=L?(L.state==='ok'?'var(--accent)':'var(--warn)'):'var(--mute)';
+      const inf=document.getElementById('info-'+s.id);const c=d.config_speakers.find(x=>x.id===s.id);
+      if(c){s.measured_ms=c.measured_ms;s.auto_gain_db=c.auto_gain_db}
+      if(inf)inf.textContent=L?`${L.fill_ms}ms buf${L.underruns?` · ${L.underruns} dropouts`:''}${s.measured_ms!=null?` · ${s.measured_ms}ms`:''}`:(s.measured_ms!=null?s.measured_ms+' ms':'');
+    }
+    if(Date.now()>syncUntil||d.calib.message)$('#calMsg').textContent=d.calib.message||'';$('#btnCal').disabled=d.calib.busy||!running;
+    const stt=status.stems;$('#stemStat').textContent=!cfg.stems_on?'Off. Adds about 4 seconds of delay, so use it for music, not video.':(status.warnings||[]).find(w=>w.startsWith('Stem separation'))||(!running?'Start the engine to separate.':!stt?'Starting…':!stt.ready?'Loading the AI model (first time takes about 20 s)…':(stt.gpu?'Running on the GPU':'Running on the CPU (slow)')+' · about '+(stt.delay_ms/1000).toFixed(1)+' s behind. Sound arrives after a short pause.');
+    const L=status.room_latency_ms;
+    $('#latInfo').innerHTML=running&&L?`Sound is about <b>${L} ms</b> behind the picture. For video, set your player's audio delay to <b>−${L} ms</b> (VLC: Tools → Track Synchronization · MPC-HC / mpv have the same). Browsers (YouTube, Netflix) can't do this.`:'';$('#btnSync').disabled=!running;$('#btnLevel').disabled=d.calib.busy;
+    const im=$('#inMeter');im.style.display=running?'block':'none';im.firstChild.style.width=Math.min(100,status.in_peak*100)+'%';
+    renderWarn();draw();
+  };
+  ws.onclose=()=>setTimeout(connect,1000);
+}
+function renderAll(){renderControls();renderList();fillRanges();draw();const c=$('#cnt');if(c)c.textContent=cfg.speakers.length}
+(async()=>{const s=await api('/api/state');cfg=s.config;devices=s.devices;status=s.status;renderAll();connect();loadDevVols();setInterval(loadDevVols,15000);
+  // load Bluetooth devices straight from Windows, then keep their status live
+  try{const r=await api('/api/bt/scan?seconds=0','POST');btDevs=r.devices;renderBt();
+      const c=btDevs.filter(d=>d.connected).length;btMsg(`${btDevs.length} on this PC · ${c} connected`)}catch(e){}
+  setInterval(()=>{if(!btSearching)refreshBt().catch(()=>{})},4000);
+  setInterval(async()=>{if(document.querySelector('#spkList select:focus'))return;const d=await api('/api/devices').catch(()=>null);if(d&&JSON.stringify(d.outputs)!==JSON.stringify(devices.outputs)){devices=d;renderList();renderBt();draw()}},3000)})();
+</script>
+</body>
+</html>

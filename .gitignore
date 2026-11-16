@@ -1,0 +1,8 @@
+.venv/
+stems_lib/
+__pycache__/
+*.pyc
+*.log
+config.json
+_t3.py
+level_debug.txt
