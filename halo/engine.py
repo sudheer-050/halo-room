@@ -210,6 +210,9 @@ class Engine:
         self.skipped: set[str] = set()   # devices the engine deliberately did not open
         self.base_ms = BASE_MS
         self.room_latency_ms = 0.0
+        self.lead_id: str | None = None  # video-sync mode: the speaker Windows plays to directly (we listen to it)
+        self.only: str | None = None     # calibration: let only this speaker sound ("" = none of ours)
+        self.boost = 1.0                 # calibration: undo the master volume so the test tweet is heard
         self.live = None                 # LiveBalancer, set by the server
         self.stems = None                # StemSeparator while stem separation is on
         self.lock = threading.RLock()
@@ -223,6 +226,8 @@ class Engine:
             self.base_ms = 40.0 if cfg.get("low_latency") else BASE_MS
             self.warnings = []
             self.skipped = set()
+            self.lead_id = None
+            self.only = None
             with _AUDIO_LOCK:
                 self.p = pa.PyAudio()
             _DEV_CACHE["v"] = None
@@ -247,6 +252,9 @@ class Engine:
                     self.warnings.append(f"{s['name']}: no device chosen")
                     continue
                 self.skipped.add(_norm(s["device"])) if _norm(s["device"]) == _norm(self.cap_name) else None
+                if _norm(s["device"]) == _norm(self.cap_name) and cfg.get("video_sync", True):
+                    self.lead_id = s["id"]          # Windows plays to it directly; the others follow it
+                    continue
                 if _norm(s["device"]) == _norm(self.cap_name):
                     self.warnings.append(
                         f"{s['name']} is skipped: Windows is currently sending all sound to it, and Halo Room "
@@ -323,15 +331,26 @@ class Engine:
         cfg = self.cfg
         self.base_ms = 40.0 if cfg.get("low_latency") else BASE_MS
         active = [s for s in enabled_speakers(cfg) if s["id"] in self.outs]
-        delays = compute_delays_ms(cfg, active)
+        lead = next((s for s in cfg["speakers"] if s["id"] == self.lead_id), None)
+        if lead is not None:
+            # video sync: each follower waits exactly as long as measured so it lands with the lead speaker
+            lc = cfg.get("lead_cal") or {}
+            same = lc.get("lead") == lead.get("device")
+            delays = [float((lc.get("delays") or {}).get(s["id"], 0.0)) if same else 0.0 for s in active]
+            # players are told the lead's delay by Windows and compensate: nothing is left behind the picture
+            self.room_latency_ms = 0.0
+            rcfg = dict(cfg, mode="mono", stage=0.0, orbit_dps=0.0)   # followers play the same full mix as the lead
+        else:
+            delays = compute_delays_ms(cfg, active)
+            # how far the sound is behind the picture: the slowest speaker + our safety buffer + capture block
+            self.room_latency_ms = (max(compute_totals(cfg, active)) + self.base_ms + 10.0) if active else 0.0
+            rcfg = cfg
         for s, d in zip(active, delays):
             o = self.outs[s["id"]]
             if hasattr(o, "base_ms"):
                 o.base_ms = self.base_ms
             o.set_target_ms(d)
-        # how far the sound is behind the picture: the slowest speaker + our safety buffer + capture block
-        self.room_latency_ms = (max(compute_totals(cfg, active)) + self.base_ms + 10.0) if active else 0.0
-        self.renderer.configure(cfg, active, self.rate, self.n_in)
+        self.renderer.configure(rcfg, active, self.rate, self.n_in)
         self._set_stems(bool(cfg.get("stems_on")) and self.n_in >= 2, cfg.get("stem_latency", "fast"))
         if self.stems is not None:
             self.stems.set_gains(cfg.get("stem_gains", {}))
@@ -397,6 +416,8 @@ class Engine:
                         if o is None:
                             continue
                         y = Y[i]
+                        if self.only is not None:
+                            y = y * self.boost if sid == self.only else np.zeros_like(y)
                         if o.inject is not None:
                             seg = o.inject[o.inject_pos:o.inject_pos + len(y)] * getattr(o, "inject_gain", 1.0)
                             y = y.copy()
@@ -420,7 +441,7 @@ class Engine:
         return {"running": self.running, "capture": self.cap_name, "channels": self.n_in, "rate": self.rate,
                 "in_peak": round(self.in_peak, 3), "speakers": spk, "warnings": self.warnings,
                 "live": self.live.status if self.live is not None else {"state": "off", "message": "Off"},
-                "room_latency_ms": round(self.room_latency_ms), "base_ms": self.base_ms,
+                "room_latency_ms": round(self.room_latency_ms), "base_ms": self.base_ms, "lead": self.lead_id,
                 "stems": self.stems.status() if self.stems is not None else None}
 
     def test(self, spk_id: str) -> bool:
@@ -477,6 +498,97 @@ class Engine:
         finally:
             self.muted = False
         return results
+
+    def measure_lead_paths(self, mic_name: str, lead_device: str, set_lead, progress=lambda msg: None,
+                           reps: int = 2) -> dict:
+        """Video-sync mode. Play a tweet into the lead speaker exactly like a video player would, and time when it is
+        heard: once from the lead itself (our speakers silent), then once per follower (the lead muted: Windows still
+        hands us the sound, so it reaches the follower through our delay). Same start reference for every path, so
+        the differences are exactly what each follower must add or remove. Returns {"lead": ms, sid: ms, ...}."""
+        if not self.running:
+            raise RuntimeError("Start the engine first")
+        p = self.p
+        mic = _find(p, mic_name, output=False) if mic_name else None
+        if mic is None:
+            mic = p.get_default_input_device_info()
+        mrate = int(mic["defaultSampleRate"])
+        mch = max(1, min(int(mic["maxInputChannels"]), 2))
+        dev = _find(p, lead_device, output=True)
+        if dev is None:
+            raise RuntimeError(f"Lead speaker not found: {lead_device}")
+        drate = int(dev["defaultSampleRate"])
+        chirp_dev = _chirp(drate) * 0.45
+        chirp_mic = _chirp(mrate)
+        emit = {"pending": False, "pos": 0, "t": None}
+
+        def out_cb(in_data, frames, ti, status):
+            out = np.zeros((frames, 2), dtype=np.float32)
+            if emit["pending"]:
+                if emit["pos"] == 0:
+                    emit["t"] = time.perf_counter()
+                seg = chirp_dev[emit["pos"]:emit["pos"] + frames]
+                out[: len(seg)] = seg[:, None]
+                emit["pos"] += len(seg)
+                if emit["pos"] >= len(chirp_dev):
+                    emit["pending"] = False
+            return out.tobytes(), pa.paContinue
+
+        def one(wait_s: float):
+            rec: list = []
+            t0: dict = {}
+
+            def cb(in_data, frames, ti, status):
+                if "t" not in t0:
+                    t0["t"] = time.perf_counter() - frames / mrate
+                rec.append(np.frombuffer(in_data, dtype=np.float32).reshape(-1, mch)[:, 0].copy())
+                return None, pa.paContinue
+
+            st = p.open(format=pa.paFloat32, channels=mch, rate=mrate, input=True, input_device_index=mic["index"],
+                        frames_per_buffer=1024, stream_callback=cb)
+            try:
+                time.sleep(0.5)
+                emit.update(pos=0, t=None, pending=True)
+                time.sleep(0.6 + 1.2 + wait_s)
+            finally:
+                st.stop_stream()
+                st.close()
+            if not rec or "t" not in t0 or emit["t"] is None:
+                return None
+            x = np.concatenate(rec).astype(np.float64)
+            x -= x.mean()
+            env = np.abs(signal.hilbert(signal.fftconvolve(x, chirp_mic[::-1].astype(np.float64), mode="valid")))
+            pk = int(env.argmax())
+            if env[pk] / (np.median(env) + 1e-12) < 6.0:
+                return None
+            return (t0["t"] + pk / mrate - emit["t"]) * 1000.0
+
+        def median_of(wait_s: float):
+            runs = [r for r in (one(wait_s) for _ in range(reps)) if r is not None]
+            return float(np.median(runs)) if runs else None
+
+        res: dict = {}
+        ostream = p.open(format=pa.paFloat32, channels=2, rate=drate, output=True, output_device_index=dev["index"],
+                         frames_per_buffer=256, stream_callback=out_cb)
+        master = self.renderer.master
+        self.boost = min(60.0, 0.5 / master) if master > 0 else 0.0
+        try:
+            progress("Timing the main speaker…")
+            self.only = ""                                    # none of ours
+            set_lead("measure")                               # audible, at a volume the microphone can time
+            res["lead"] = median_of(0.6)
+            set_lead("muted")                                 # Windows still passes the sound to us when muted
+            for sid, o in list(self.outs.items()):
+                name = next((s["name"] for s in self.cfg["speakers"] if s["id"] == sid), sid)
+                progress(f"Timing {name}…")
+                self.only = sid
+                res[sid] = median_of(0.6 + o.target_ms() / 1000.0)
+        finally:
+            self.only = None
+            self.boost = 1.0
+            set_lead("normal")
+            ostream.stop_stream()
+            ostream.close()
+        return res
 
     def measure_levels(self, mic_name: str, progress=lambda msg: None, reps: int = 3) -> dict:
         """Loudness of every speaker at the microphone (put the microphone where you sit).

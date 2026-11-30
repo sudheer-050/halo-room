@@ -44,9 +44,33 @@ def use_builtin_speakers() -> str:
     dev = builtin_speakers()
     if dev is None:
         raise RuntimeError("Could not find the laptop's built-in speakers")
+    _set_default(dev["id"])
+    return dev["name"]
+
+
+def _set_default(dev_id: str) -> None:
     comtypes.CoInitialize()
     with _AUDIO_LOCK:
         cfg = comtypes.CoCreateInstance(CLSID_POLICY_CONFIG, IPolicyConfig, comtypes.CLSCTX_ALL)
         for role in (0, 1, 2):                      # console, multimedia, communications
-            cfg.SetDefaultEndpoint(dev["id"], role)
-    return dev["name"]
+            cfg.SetDefaultEndpoint(dev_id, role)
+
+
+def endpoint(name: str):
+    """The active Windows playback endpoint with this friendly name (pycaw device), or None."""
+    from pycaw.pycaw import AudioUtilities
+
+    comtypes.CoInitialize()
+    with _AUDIO_LOCK:
+        devs = list(AudioUtilities.GetAllDevices())
+    key = name.replace(" [Loopback]", "").strip().lower()
+    return next((d for d in devs if "Active" in str(d.state) and (d.FriendlyName or "").strip().lower() == key), None)
+
+
+def use_output(name: str) -> str:
+    """Make this speaker Windows' default output, so every app plays to it and is told its real delay."""
+    d = endpoint(name)
+    if d is None:
+        raise RuntimeError(f"Speaker not found: {name}")
+    _set_default(d.id)
+    return d.FriendlyName

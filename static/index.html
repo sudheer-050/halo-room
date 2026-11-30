@@ -203,6 +203,7 @@ input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;bac
       <label style="margin-left:auto"><input type="checkbox" id="autoMatch"> match automatically on Start</label>
     </div>
     <div class="row">
+      <label title="The slowest speaker becomes Windows' own output, so YouTube, Netflix and every player are told its delay and keep the picture in sync. The other speakers are timed to land with it. With one speaker, Windows plays to it directly. Off = the classic room (stereo / 3D / 360 placement), with sound behind the picture."><input type="checkbox" id="videoSync"> video sync (lip-sync in every player)</label>
       <label title="Shrinks the safety buffer from 90 ms to 40 ms. Lowers the delay a little; may cause tiny dropouts on weak Bluetooth links."><input type="checkbox" id="lowLat"> low-latency (video) mode</label>
     </div>
     <div class="hint" id="calMsg" style="margin-bottom:8px"></div>
@@ -320,7 +321,7 @@ function renderControls(){
   $('#orbit').value=cfg.orbit_dps||0;$('#orbitV').textContent=(cfg.orbit_dps||0)+'°/s';
   $('#masterMute').classList.toggle('on',!!cfg.master_mute);$('#masterMute').textContent=cfg.master_mute?'Muted':'Mute';
   $('#modeHint').textContent=({surround360:'360° bed around you + height cues. Best with 3+ speakers spread around the room.',immersive:'Spreads stereo/5.1 over all speakers with derived centre and surround.',stereo:'Left speakers play the left channel, right speakers the right. 3D stage widens a 2-speaker pair.',mono:'Same sound from every speaker (party / multi-room).'})[cfg.mode]||'';
-  $('#bassMgmt').checked=cfg.bass_mgmt;$('#autoMatch').checked=cfg.auto_match!==false;$('#lowLat').checked=!!cfg.low_latency;$('#xover').value=cfg.crossover_hz;
+  $('#bassMgmt').checked=cfg.bass_mgmt;$('#autoMatch').checked=cfg.auto_match!==false;$('#lowLat').checked=!!cfg.low_latency;$('#videoSync').checked=cfg.video_sync!==false;$('#xover').value=cfg.crossover_hz;
   document.querySelectorAll('#style button').forEach(b=>b.classList.toggle('on',b.dataset.s===(cfg.style||'off')));$('#styleAmt').value=cfg.style_amt??1;$('#styleAmtV').textContent=Math.round((cfg.style_amt??1)*100)+'%';
   const sg=cfg.stem_gains||{};$('#stemsOn').checked=!!cfg.stems_on;$('#stemBox').style.display=cfg.stems_on?'block':'none';document.querySelectorAll('#stemLat button').forEach(b=>b.classList.toggle('on',b.dataset.l===(cfg.stem_latency||'fast')));
   document.querySelectorAll('.stemS').forEach(r=>{const v=sg[r.dataset.k]??1;r.value=v;document.querySelector('.stemV[data-k='+r.dataset.k+']').textContent=Math.round(v*100)+'%'});
@@ -344,6 +345,7 @@ $('#btnUnify').onclick=async()=>{try{await api('/api/unify_volumes','POST',{leve
 $('#bassMgmt').onchange=e=>{cfg.bass_mgmt=e.target.checked;save()};
 $('#xover').onchange=e=>{cfg.crossover_hz=+e.target.value;save()};
 $('#lowLat').onchange=e=>{cfg.low_latency=e.target.checked;save()};
+$('#videoSync').onchange=e=>{cfg.video_sync=e.target.checked;save()};
 $('#autoMatch').onchange=e=>{cfg.auto_match=e.target.checked;save()};
 $('#mic').onchange=e=>{cfg.mic_device=e.target.value;save()};
 document.querySelectorAll('[data-preset]').forEach(b=>b.onclick=()=>applyPreset(b.dataset.preset));
@@ -618,7 +620,7 @@ function connect(){
     if(Date.now()>syncUntil||d.calib.message)$('#calMsg').textContent=d.calib.message||'';$('#btnCal').disabled=d.calib.busy||!running;
     const stt=status.stems;$('#stemStat').textContent=!cfg.stems_on?'Off. Adds about 4 seconds of delay, so use it for music, not video.':(status.warnings||[]).find(w=>w.startsWith('Stem separation'))||(!running?'Start the engine to separate.':!stt?'Starting…':!stt.ready?'Loading the AI model (first time takes about 20 s)…':(stt.gpu?'Running on the GPU':'Running on the CPU (slow)')+' · about '+(stt.delay_ms/1000).toFixed(1)+' s behind. Sound arrives after a short pause.');
     const L=status.room_latency_ms;
-    $('#latInfo').innerHTML=running&&L?`Sound is about <b>${L} ms</b> behind the picture. For video, set your player's audio delay to <b>−${L} ms</b> (VLC: Tools → Track Synchronization · MPC-HC / mpv have the same). Browsers (YouTube, Netflix) can't do this.`:'';$('#btnSync').disabled=!running;$('#btnLevel').disabled=d.calib.busy;
+    const ld=d.status.lead&&cfg.speakers.find(x=>x.id===d.status.lead);$('#latInfo').innerHTML=running&&ld?`Video sync: <b>${esc(ld.name)}</b> is Windows' output, so YouTube, Netflix and every player keep the picture in sync. The other speakers follow it.`:running&&L?`Sound is about <b>${L} ms</b> behind the picture. For video, set your player's audio delay to <b>−${L} ms</b> (VLC: Tools → Track Synchronization · MPC-HC / mpv have the same). Browsers (YouTube, Netflix) can't do this.`:'';$('#btnSync').disabled=!running;$('#btnLevel').disabled=d.calib.busy;
     const im=$('#inMeter');im.style.display=running?'block':'none';im.firstChild.style.width=Math.min(100,status.in_peak*100)+'%';
     renderWarn();draw();
   };

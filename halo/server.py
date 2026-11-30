@@ -48,7 +48,7 @@ def save_config(cfg: dict) -> None:
 
 
 def _topology(cfg: dict):
-    return (cfg.get("capture_device"), tuple(sorted((s["id"], s.get("device", "")) for s in enabled_speakers(cfg))))
+    return (cfg.get("capture_device"), cfg.get("video_sync", True), tuple(sorted((s["id"], s.get("device", "")) for s in enabled_speakers(cfg))))
 
 
 app = FastAPI(title="Halo Room")
@@ -82,6 +82,8 @@ def put_config(cfg: dict = Body(...)):
     old_dev = {x["id"]: x.get("device", "") for x in CFG["speakers"]}
     memory = cfg.setdefault("memory", CFG.get("memory", {}))
     cfg.setdefault("auto_match", CFG.get("auto_match", True))
+    cfg.setdefault("video_sync", CFG.get("video_sync", True))
+    cfg["lead_cal"] = CFG.get("lead_cal")           # measured here, never by the page
     restored = []
     for x in cfg["speakers"]:
         dev = x.get("device", "")
@@ -98,10 +100,10 @@ def put_config(cfg: dict = Body(...)):
     save_config(cfg)
     try:
         if restart:
-            engine.start(cfg)
-            schedule_auto_sync()
+            _start_room()
         else:
             engine.update(cfg)
+            _apply_lead_volume()
     except Exception as e:  # noqa: BLE001
         raise HTTPException(400, str(e))
     return {"ok": True, "restored": restored, "config": cfg if restored else None}
@@ -110,18 +112,249 @@ def put_config(cfg: dict = Body(...)):
 @app.post("/api/start")
 def start():
     try:
-        engine.start(CFG)
+        _start_room()
     except Exception as e:  # noqa: BLE001
         engine.stop()
         raise HTTPException(400, str(e))
-    schedule_auto_sync()
     return engine.status()
 
 
 @app.post("/api/stop")
 def stop():
     engine.stop()
+    _end_video_sync()
+    _mute_source(False)
     return {"ok": True}
+
+
+# ----------------------------------------------------------------------------- video sync (lead speaker)
+# Windows tells every player (YouTube, Netflix, games, VLC) how late the speaker it plays to is, and they hold the
+# picture back by that much. So the slowest speaker becomes Windows' own output ("lead"): players compensate for it,
+# and Halo Room listens to that output and delays the faster speakers to land together with it. One speaker = Windows
+# plays to it directly, exactly like earbuds.
+LEAD: dict = {"device": None, "prev_db": None, "changed_default": False}
+
+
+def _available_speakers() -> list:
+    avail = {_norm(o["name"]) for o in list_devices(max_age=0)["outputs"]}
+    return [s for s in enabled_speakers(CFG) if s.get("device") and _norm(s["device"]) in avail]
+
+
+def _pick_lead(avail: list) -> dict | None:
+    if not avail:
+        return None
+    lc = CFG.get("lead_cal") or {}
+    for s in avail:                                   # keep the last lead while it is around: its timing is known
+        if s["device"] == lc.get("lead"):
+            return s
+    return max(avail, key=lambda s: s.get("measured_ms") or 0.0)   # slowest known speaker
+
+
+def _start_room() -> None:
+    from .defaults import use_output
+    lead = _pick_lead(_available_speakers()) if CFG.get("video_sync", True) else None
+    if lead is not None:
+        if LEAD["device"] and LEAD["device"] != lead["device"]:
+            _end_video_sync(restore_default=False)
+        use_output(lead["device"])
+        LEAD.update(device=lead["device"], changed_default=True)
+        time.sleep(0.4)                               # let Windows move the apps over
+    else:
+        _end_video_sync()
+    engine.start(CFG)
+    for _ in range(3):                                # Windows can take a moment to switch its default output
+        if not LEAD["device"] or _norm(engine.cap_name) == _norm(LEAD["device"]):
+            break
+        time.sleep(1.0)
+        engine.start(CFG)
+    _apply_lead_volume()
+    _mute_source(True)
+    schedule_auto_sync()
+
+
+def _lead_endpoint():
+    from .defaults import endpoint
+    return endpoint(LEAD["device"]) if LEAD["device"] else None
+
+
+def _lead_cfg() -> dict | None:
+    return next((s for s in CFG["speakers"] if s.get("device") == LEAD["device"]), None)
+
+
+def _apply_lead_volume(state: str = "normal") -> None:
+    """The lead plays Windows' sound itself, so our volume slider and its mute act on its Windows volume."""
+    if not LEAD["device"] or engine.lead_id is None:
+        return
+    try:
+        d = _lead_endpoint()
+        if d is None:
+            return
+        ev = d.EndpointVolume
+        if LEAD["prev_db"] is None:
+            LEAD["prev_db"] = float(ev.GetMasterVolumeLevel())
+        lo, hi, _ = ev.GetVolumeRange()
+        sp = _lead_cfg() or {}
+        if state == "measure":
+            db, mute = -6.0, False
+        else:
+            db = float(CFG.get("master_db", 0.0)) + float(sp.get("gain_db", 0.0)) + float(sp.get("auto_gain_db", 0.0))
+            mute = state == "muted" or bool(CFG.get("master_mute")) or bool(sp.get("mute")) or (
+                any(s.get("solo") for s in enabled_speakers(CFG)) and not sp.get("solo"))
+        ev.SetMasterVolumeLevel(max(lo, min(hi, db)), None)
+        ev.SetMute(int(mute), None)
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def _end_video_sync(restore_default: bool = True) -> None:
+    from .defaults import use_builtin_speakers
+    try:
+        d = _lead_endpoint()
+        if d is not None:
+            if LEAD["prev_db"] is not None:
+                d.EndpointVolume.SetMasterVolumeLevel(LEAD["prev_db"], None)
+            d.EndpointVolume.SetMute(0, None)
+    except Exception:  # noqa: BLE001
+        pass
+    changed = LEAD["changed_default"]
+    if restore_default and changed:
+        try:
+            use_builtin_speakers()
+        except Exception:  # noqa: BLE001
+            pass
+        changed = False
+    LEAD.update(device=None, prev_db=None, changed_default=changed)
+
+
+def run_lead_sync(quick: bool) -> None:
+    """Time the lead and every follower through the real player path; set each follower's delay to match."""
+    if calib["busy"] or engine.lead_id is None or not engine.outs:
+        return
+    calib.update(busy=True, message=("Checking that the speakers are in sync…" if quick else
+                                     "Matching speakers to the main one — pause any music, keep the room quiet…"),
+                 results=None)
+    relead = False
+    try:
+        lead = _lead_cfg()
+        names = {s["id"]: s["name"] for s in CFG["speakers"]}
+        spread, tail = 0.0, ""
+        for attempt in range(3):
+            res = engine.measure_lead_paths(CFG.get("mic_device", ""), lead["device"], _apply_lead_volume,
+                                            lambda m: calib.update(message=m), reps=1 if quick else 2)
+            L = res.get("lead")
+            if L is None:
+                calib.update(message=f"{lead['name']} was not heard. Turn it up, keep the room quiet, then press "
+                                     "Match speakers now.")
+                return
+            lc = CFG.get("lead_cal") or {}
+            delays = dict(lc.get("delays") or {}) if lc.get("lead") == lead["device"] else {}
+            off, missing = {}, []
+            for sid in list(engine.outs):
+                if res.get(sid) is None:
+                    missing.append(names.get(sid, sid))
+                    continue
+                off[sid] = L - res[sid]                   # positive: the follower is early, add that much delay
+                delays[sid] = round(float(delays.get(sid, 0.0)) + off[sid], 1)
+            lead["measured_ms"] = round(L, 1)
+            slower = [sid for sid, v in delays.items() if v < -8.0 and sid in off]
+            if slower:
+                # a follower is slower than the lead even with no added delay: it has to be the lead instead
+                sid = min(slower, key=lambda k: delays[k])
+                sp = next(s for s in CFG["speakers"] if s["id"] == sid)
+                sp["measured_ms"] = round(L - delays[sid], 1)
+                CFG["lead_cal"] = None
+                save_config(CFG)
+                calib.update(message=f"{sp['name']} is the slowest speaker, so it becomes the main one…")
+                relead = True
+                return
+            CFG["lead_cal"] = {"lead": lead["device"], "delays": {k: max(0.0, v) for k, v in delays.items()}}
+            save_config(CFG)
+            engine.update(CFG)
+            spread = max([abs(v) for v in off.values()] + [0.0])
+            tail = f" · {', '.join(missing)} not heard" if missing else ""
+            if spread <= 8.0 and not missing:
+                calib.update(message=f"In sync ✓ {lead['name']} leads, others within {spread:.0f} ms. "
+                                     "Videos in any player stay lip-synced.")
+                return
+            if attempt < 2:
+                calib.update(message=f"Adjusting (off by {spread:.0f} ms){tail}…")
+                time.sleep(0.5)
+        calib.update(message=f"Close, but off by {spread:.0f} ms{tail}. Press Match speakers now to retry.")
+    except Exception as e:  # noqa: BLE001
+        calib.update(message=f"Error: {e}")
+    finally:
+        calib["busy"] = False
+        if relead:
+            threading.Thread(target=_start_room, daemon=True).start()
+
+
+# The laptop speakers are what Windows plays to and what we listen to. Left audible they play every sound ~0.4 s
+# before the Bluetooth speakers, which is heard as an echo. Muting them does not silence the capture (tested), so
+# mute them while the room runs and put them back afterwards.
+_SRC_MUTE_FILE = ROOT / ".source_mute.json"   # survives a killed console window, so the next run can restore
+
+
+def _load_src_mute() -> dict:
+    try:
+        return json.loads(_SRC_MUTE_FILE.read_text())
+    except Exception:  # noqa: BLE001
+        return {}
+
+
+_SRC_MUTE: dict = _load_src_mute()          # device name -> mute state before we touched it
+
+
+def _save_src_mute() -> None:
+    try:
+        if _SRC_MUTE:
+            _SRC_MUTE_FILE.write_text(json.dumps(_SRC_MUTE))
+        elif _SRC_MUTE_FILE.exists():
+            _SRC_MUTE_FILE.unlink()
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def _source_endpoint():
+    import comtypes
+    comtypes.CoInitialize()
+    from pycaw.pycaw import AudioUtilities
+    from .engine import _AUDIO_LOCK
+    name = engine.cap_name.replace(" [Loopback]", "").strip()
+    if not name or any(_norm(name) == _norm(s.get("device", "")) for s in enabled_speakers(CFG)):
+        return None, name
+    with _AUDIO_LOCK:
+        devs = list(AudioUtilities.GetAllDevices())
+    d = next((d for d in devs if "Active" in str(d.state) and _norm(d.FriendlyName or "") == _norm(name)), None)
+    return (d.EndpointVolume if d else None), name
+
+
+def _mute_source(on: bool) -> None:
+    if not CFG.get("mute_source", True):
+        return
+    try:
+        if on:
+            ev, name = _source_endpoint()
+            if ev is None:
+                return
+            _SRC_MUTE.setdefault(name, bool(ev.GetMute()))
+            _save_src_mute()
+            ev.SetMute(1, None)
+        else:
+            for name, was in list(_SRC_MUTE.items()):
+                import comtypes
+                comtypes.CoInitialize()
+                from pycaw.pycaw import AudioUtilities
+                for d in AudioUtilities.GetAllDevices():
+                    if "Active" in str(d.state) and _norm(d.FriendlyName or "") == _norm(name):
+                        d.EndpointVolume.SetMute(int(was), None)
+                del _SRC_MUTE[name]
+            _save_src_mute()
+    except Exception:  # noqa: BLE001
+        pass
+
+
+import atexit  # noqa: E402
+atexit.register(lambda: (_end_video_sync(), _mute_source(False)))
 
 
 @app.post("/api/test/{sid}")
@@ -198,25 +431,45 @@ def schedule_auto_sync() -> None:
 
     def work():
         time.sleep(3.0)                                   # let the Bluetooth streams settle
+        if engine.lead_id is not None:
+            if engine.running and engine.outs and not calib["busy"]:
+                run_lead_sync(quick=True)
+            elif engine.running and not engine.outs:
+                calib.update(message="One speaker: Windows plays to it directly, and players handle its delay ✓")
+            return
         live = [x for x in enabled_speakers(CFG) if x["id"] in engine.outs]
         if not engine.running or len(live) < 2 or calib["busy"]:
             return
         if all(x.get("measured_ms") is not None for x in live):
+            # Quick check: one chirp per speaker. A small drift is corrected from this same check, so a reconnect
+            # costs a few seconds instead of the full 20-second match.
             calib.update(busy=True, message="Checking that the speakers are in sync…")
             try:
-                chk = {k: v for k, v in engine.calibrate(CFG.get("mic_device", ""), lambda m: None, reps=1).items()
-                       if v.get("ok")}
-                if len(chk) == len(live):
-                    arr = [v["arrival_ms"] for v in chk.values()]
-                    spread = max(arr) - min(arr)
+                for attempt in range(3):
+                    chk = {k: v for k, v in engine.calibrate(CFG.get("mic_device", ""), lambda m: None,
+                                                             reps=1).items() if v.get("ok")}
+                    if len(chk) != len(live):
+                        break                             # a speaker was not heard: full match below
+                    arr = {k: v["arrival_ms"] for k, v in chk.items()}
+                    spread = max(arr.values()) - min(arr.values())
                     if spread <= 8.0:
                         calib.update(message=f"In sync ✓ (within {spread:.0f} ms)")
                         return
+                    if attempt == 2:
+                        break
+                    calib.update(message=f"Speakers drifted {spread:.0f} ms apart, correcting…")
+                    for sp in CFG["speakers"]:            # the stored delay changed: take the new one
+                        if sp["id"] in chk:
+                            sp["measured_ms"] = round(chk[sp["id"]]["latency_ms"], 1)
+                            sp["trim_ms"] = 0.0
+                    save_config(CFG)
+                    engine.update(CFG)
+                    time.sleep(0.5)
             except Exception:  # noqa: BLE001
                 pass
             finally:
                 calib["busy"] = False
-        run_match()                                       # unknown or drifted: measure everything again
+        run_match()                                       # unknown or not fixable quickly: measure everything again
 
     threading.Thread(target=work, daemon=True).start()
 
@@ -291,7 +544,8 @@ def calibrate():
         raise HTTPException(400, "Start the engine first")
     if calib["busy"]:
         raise HTTPException(400, "Matching is already running")
-    threading.Thread(target=run_match, daemon=True).start()
+    target = (lambda: run_lead_sync(quick=False)) if engine.lead_id is not None else run_match
+    threading.Thread(target=target, daemon=True).start()
     return {"ok": True}
 
 
@@ -386,13 +640,20 @@ def _watchdog() -> None:
         try:
             if not engine.running or calib["busy"]:
                 continue
-            avail = {_norm(o["name"]) for o in list_devices()["outputs"]}
+            devs = list_devices()
+            avail = {_norm(o["name"]) for o in devs["outputs"]}
+            if LEAD["device"]:
+                if _norm(LEAD["device"]) not in avail:          # the main speaker went away: pick a new one
+                    _start_room()
+                    continue
+                if _norm(devs.get("default_output", "")) != _norm(LEAD["device"]):
+                    from .defaults import use_output            # a speaker that just connected grabbed Windows' output
+                    use_output(LEAD["device"])
             wanted = {_norm(x["device"]) for x in enabled_speakers(CFG) if x.get("device")}
             wanted = {w for w in wanted if w in avail and w not in engine.skipped}
             active = {_norm(o.dev["name"]) for o in engine.outs.values()}
             if wanted != active:
-                engine.start(CFG)
-                schedule_auto_sync()
+                _start_room()
         except Exception:  # noqa: BLE001
             pass
 
