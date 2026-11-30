@@ -11,3 +11,4 @@ packaging/build/
 packaging/dist/
 packaging/*.exe
 packaging/app.png
+packaging/*.spec
