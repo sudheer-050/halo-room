@@ -6,218 +6,358 @@
 <title>Halo Room</title>
 <style>
 :root{
-  --bg:#08080a; --panel:#0e0e11; --panel2:#141418; --raised:#1a1a1f;
-  --line:rgba(255,255,255,.07); --line2:rgba(255,255,255,.12);
-  --text:#ededf0; --mute:#80808c; --dim:#55555f;
-  --accent:#6ee7c0; --accent-ink:#04120d; --amber:#ffb454; --bad:#ff6b6b; --warn:#ffb454;
-  --sans:"Geist",ui-sans-serif,system-ui,"Segoe UI",sans-serif; --mono:"Geist Mono",ui-monospace,"Cascadia Mono",Consolas,monospace;
+  --bg:#0b0c0f; --side:#0e1014; --panel:#13151a; --panel2:#181b21; --raised:#1e222a; --hover:#232832;
+  --line:rgba(255,255,255,.06); --line2:rgba(255,255,255,.11); --line3:rgba(255,255,255,.18);
+  --text:#eef0f4; --text2:#b9bdc8; --mute:#878c99; --dim:#5a5f6b;
+  --accent:#5eeabe; --accent2:#34d3a4; --accent-ink:#03140e; --accent-soft:rgba(94,234,190,.10); --accent-line:rgba(94,234,190,.28);
+  --amber:#ffbe5c; --bad:#ff6b6b; --warn:#ffbe5c;
+  --sans:"Segoe UI Variable Text","Segoe UI Variable","Segoe UI",ui-sans-serif,system-ui,sans-serif;
+  --display:"Segoe UI Variable Display","Segoe UI Variable","Segoe UI",ui-sans-serif,system-ui,sans-serif;
+  --mono:"Cascadia Mono","Cascadia Code",ui-monospace,Consolas,monospace;
+  --r:14px; --r-sm:9px;
+  --shadow:0 1px 0 rgba(255,255,255,.03) inset,0 10px 30px -18px rgba(0,0,0,.8);
 }
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 html{color-scheme:dark}
-body{margin:0;background:var(--bg);color:var(--text);font:13.5px/1.5 var(--sans);-webkit-font-smoothing:antialiased}
-header{display:flex;align-items:center;gap:14px;padding:12px 24px;border-bottom:1px solid var(--line);position:sticky;top:0;background:rgba(8,8,10,.85);backdrop-filter:blur(10px);z-index:5}
-h1{font:600 13px var(--sans);margin:0;letter-spacing:.28em;color:var(--text)}
-h1::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:10px;border:2px solid var(--accent);box-shadow:0 0 12px var(--accent),inset 0 0 6px var(--accent);vertical-align:-1px}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--text);font:13.5px/1.5 var(--sans);-webkit-font-smoothing:antialiased;overflow:hidden}
+::selection{background:var(--accent-soft)}
+::-webkit-scrollbar{width:10px;height:10px}::-webkit-scrollbar-thumb{background:rgba(255,255,255,.08);border-radius:10px;border:3px solid transparent;background-clip:padding-box}
+::-webkit-scrollbar-thumb:hover{background-color:rgba(255,255,255,.16)}::-webkit-scrollbar-track{background:transparent}
+
+/* ---------- shell ---------- */
+.app{display:grid;grid-template-columns:236px 1fr;height:100vh}
+aside{background:var(--side);border-right:1px solid var(--line);display:flex;flex-direction:column;padding:18px 12px 14px;min-height:0}
+.brand{display:flex;align-items:center;gap:11px;padding:4px 10px 22px}
+.brand svg{flex:none;filter:drop-shadow(0 0 10px rgba(94,234,190,.35))}
+.brand b{font:650 15px var(--display);letter-spacing:.01em}
+.brand small{display:block;color:var(--mute);font-size:11.5px;margin-top:-2px}
+nav{display:flex;flex-direction:column;gap:2px}
+.nav{display:flex;align-items:center;gap:12px;width:100%;border:0;background:transparent;color:var(--text2);padding:9px 12px;border-radius:10px;font:500 13.5px var(--sans);cursor:pointer;text-align:left;position:relative}
+.nav svg{width:18px;height:18px;flex:none;stroke:currentColor;opacity:.85}
+.nav:hover{background:rgba(255,255,255,.04);color:var(--text)}
+.nav.on{background:var(--accent-soft);color:var(--text)}
+.nav.on svg{color:var(--accent);opacity:1}
+.nav.on::before{content:"";position:absolute;left:-12px;top:9px;bottom:9px;width:3px;border-radius:0 3px 3px 0;background:var(--accent)}
+.nav .count{margin-left:auto;font:600 11px var(--mono);color:var(--mute);background:rgba(255,255,255,.05);padding:1px 7px;border-radius:99px}
+.side-foot{margin-top:auto;border:1px solid var(--line);background:var(--panel);border-radius:12px;padding:12px 13px;font-size:12px;color:var(--text2)}
+.side-foot .k{font:600 10.5px var(--sans);letter-spacing:.08em;text-transform:uppercase;color:var(--mute);margin-bottom:6px;display:flex;align-items:center;gap:7px}
+.side-foot .k::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--dim)}
+.side-foot.live .k::before{background:var(--accent);box-shadow:0 0 8px var(--accent)}
+.side-foot #sideSync{line-height:1.45}
+
+.main{display:flex;flex-direction:column;min-width:0;min-height:0}
+.topbar{display:flex;align-items:center;gap:16px;padding:16px 28px;border-bottom:1px solid var(--line);background:linear-gradient(180deg,rgba(255,255,255,.015),transparent)}
+.title h1{margin:0;font:650 20px/1.2 var(--display);letter-spacing:-.01em}
+.title p{margin:2px 0 0;color:var(--mute);font-size:12.5px}
 .grow{flex:1}
-main{display:grid;grid-template-columns:minmax(380px,1fr) 440px;gap:20px;padding:20px 24px;max-width:1440px;margin:auto}
-@media(max-width:980px){main{grid-template-columns:1fr}}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px}
-.card h2{margin:0 0 14px;font:500 10.5px var(--mono);text-transform:uppercase;letter-spacing:.16em;color:var(--mute);display:flex;align-items:center;justify-content:space-between}
-button{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:9px;padding:7px 13px;font:500 12.5px var(--sans);cursor:pointer;transition:border-color .15s,background .15s,transform .05s}
-button:hover{border-color:var(--line2);background:var(--raised)}
+.status{display:flex;align-items:center;gap:12px;min-width:0}
+#stInfo{font:11px var(--mono);color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:330px}
+@media(max-width:1180px){#stInfo{display:none}}
+#inMeter{width:70px;height:5px;border-radius:5px;background:rgba(255,255,255,.07);overflow:hidden;display:none}
+#inMeter i{display:block;height:100%;width:0;background:var(--accent);transition:width .08s}
+#btnStart{min-width:118px;height:40px;font-size:14px;border-radius:11px;display:inline-flex;align-items:center;justify-content:center;gap:9px}
+#btnStart::before{content:"";width:0;height:0;border-left:9px solid currentColor;border-top:6px solid transparent;border-bottom:6px solid transparent}
+#btnStart.stop{background:var(--raised);color:var(--text);box-shadow:inset 0 0 0 1px var(--line2)}
+#btnStart.stop::before{width:10px;height:10px;border:0;border-radius:2px;background:var(--bad)}
+#btnStart.stop:hover{background:var(--hover)}
+.content{flex:1;overflow:auto;padding:22px 28px 40px}
+.page{display:none;max-width:1360px;animation:in .22s ease}
+.page.active{display:block}
+@keyframes in{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+
+/* ---------- surfaces ---------- */
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:20px;box-shadow:var(--shadow)}
+.card+.card{margin-top:16px}
+.card-h{display:flex;align-items:flex-start;gap:12px;margin-bottom:16px}
+.card-h h2{margin:0;font:600 14.5px var(--display);letter-spacing:.005em}
+.card-h p{margin:2px 0 0;color:var(--mute);font-size:12.5px}
+.card-h .acts{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
+.cols>div>.card+.card{margin-top:16px}
+.room-grid{display:grid;grid-template-columns:minmax(420px,1fr) 340px;gap:16px;align-items:start}
+@media(max-width:1100px){.cols,.room-grid{grid-template-columns:1fr}}
+.divider{height:1px;background:var(--line);margin:16px 0}
+.stat{display:flex;flex-direction:column;gap:2px}
+.stat .v{font:650 26px/1.1 var(--display);letter-spacing:-.02em}
+.stat .v small{font-size:13px;color:var(--mute);font-weight:500;margin-left:3px}
+.eyebrow{font:600 10.5px var(--sans);letter-spacing:.09em;text-transform:uppercase;color:var(--mute)}
+
+/* ---------- controls ---------- */
+button{background:var(--panel2);color:var(--text);border:1px solid var(--line2);border-radius:var(--r-sm);padding:7px 14px;font:500 13px var(--sans);cursor:pointer;transition:border-color .15s,background .15s,transform .05s,box-shadow .15s;white-space:nowrap}
+button:hover{border-color:var(--line3);background:var(--raised)}
 button:active{transform:translateY(1px)}
-button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-button.primary{background:var(--accent);border-color:transparent;color:var(--accent-ink);font-weight:650;box-shadow:0 0 0 1px rgba(110,231,192,.4),0 6px 24px -8px rgba(110,231,192,.55)}
-button.primary:hover{background:#86f0cd}
+button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible,.nav:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button.primary{background:linear-gradient(180deg,var(--accent),var(--accent2));border-color:transparent;color:var(--accent-ink);font-weight:650;box-shadow:0 0 0 1px rgba(94,234,190,.35),0 8px 22px -10px rgba(94,234,190,.6)}
+button.primary:hover{filter:brightness(1.07)}
 button.danger{color:var(--bad)}
-button:disabled{opacity:.4;cursor:default}
-select,input[type=text],input[type=number]{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:6px 9px;font:inherit;min-width:0}
-select:hover,input[type=text]:hover,input[type=number]:hover{border-color:var(--line2)}
+button.danger:hover{border-color:rgba(255,107,107,.4);background:rgba(255,107,107,.08)}
+button:disabled{opacity:.4;cursor:default;filter:none}
+select,input[type=text],input[type=number]{background:var(--bg);color:var(--text);border:1px solid var(--line2);border-radius:var(--r-sm);padding:7px 10px;font:inherit;min-width:0;transition:border-color .15s}
+select:hover,input[type=text]:hover,input[type=number]:hover{border-color:var(--line3)}
+input[type=text]::placeholder{color:var(--dim)}
 input[type=number]{font-family:var(--mono)}
-label{color:var(--mute);font-size:12px}
-input[type=checkbox]{accent-color:var(--accent)}
-.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+label{color:var(--text2);font-size:12.5px}
+input[type=checkbox]{accent-color:var(--accent);width:15px;height:15px;vertical-align:-3px;margin:0 7px 0 0}
+.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
 .row:last-child{margin-bottom:0}
 .row>*{flex:0 0 auto}
-.hint{color:var(--mute);font-size:12px}
+.row>label:first-child[style*="width"]{color:var(--text2)}
+.hint{color:var(--mute);font-size:12.5px}
+.val{font:12px var(--mono);color:var(--text);text-align:right}
 #masterV,#widthV{font-family:var(--mono);color:var(--text);text-align:right}
-/* sliders with filled track (JS sets --p) */
-input[type=range]{-webkit-appearance:none;appearance:none;flex:1;min-width:90px;height:18px;background:transparent;--p:50%}
-input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:4px;background:linear-gradient(90deg,var(--accent) var(--p),rgba(255,255,255,.1) var(--p))}
-input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;margin-top:-5px;border-radius:50%;background:#fff;border:0;box-shadow:0 1px 6px rgba(0,0,0,.6),0 0 0 4px rgba(110,231,192,0);transition:box-shadow .15s}
-input[type=range]:hover::-webkit-slider-thumb,input[type=range]:active::-webkit-slider-thumb{box-shadow:0 1px 6px rgba(0,0,0,.6),0 0 0 5px rgba(110,231,192,.2)}
-input[type=range]::-moz-range-track{height:4px;border-radius:4px;background:rgba(255,255,255,.1)}
-input[type=range]::-moz-range-progress{height:4px;border-radius:4px;background:var(--accent)}
-input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:#fff;border:0}
-/* room */
-#room{width:100%;aspect-ratio:1;border-radius:14px;background:radial-gradient(circle at 50% 55%,#13131a 0%,#0a0a0d 70%);border:1px solid var(--line);display:block;touch-action:none;cursor:grab}
-.pill{font:500 10.5px var(--mono);letter-spacing:.08em;text-transform:uppercase;padding:3px 10px;border-radius:99px;background:var(--panel2);color:var(--mute);border:1px solid var(--line);display:inline-flex;align-items:center;gap:7px}
+.toggle{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--panel2);margin-bottom:10px}
+.toggle label{display:block;color:var(--text);font-size:13px;font-weight:550}
+.toggle .hint{margin-top:2px}
+input[type=range]{-webkit-appearance:none;appearance:none;flex:1;min-width:90px;height:20px;background:transparent;--p:50%}
+input[type=range]::-webkit-slider-runnable-track{height:5px;border-radius:5px;background:linear-gradient(90deg,var(--accent) var(--p),rgba(255,255,255,.09) var(--p))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;margin-top:-5.5px;border-radius:50%;background:#fff;border:0;box-shadow:0 1px 6px rgba(0,0,0,.6),0 0 0 4px rgba(94,234,190,0);transition:box-shadow .15s}
+input[type=range]:hover::-webkit-slider-thumb,input[type=range]:active::-webkit-slider-thumb{box-shadow:0 1px 6px rgba(0,0,0,.6),0 0 0 6px rgba(94,234,190,.18)}
+.pill{font:600 10.5px var(--sans);letter-spacing:.06em;text-transform:uppercase;padding:3px 10px;border-radius:99px;background:rgba(255,255,255,.04);color:var(--mute);border:1px solid var(--line);display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
 .pill::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--dim)}
-.pill.ok{color:var(--accent);border-color:rgba(110,231,192,.3)}.pill.ok::before{background:var(--accent);box-shadow:0 0 8px var(--accent)}
-.spk{border:1px solid var(--line);border-radius:12px;padding:11px 12px;margin-bottom:8px;background:var(--panel2);transition:border-color .15s}
-.spk[open]{border-color:var(--line2);background:#131317}
+.pill.ok{color:var(--accent);border-color:var(--accent-line);background:var(--accent-soft)}.pill.ok::before{background:var(--accent);box-shadow:0 0 8px var(--accent)}
+#stState{font-size:11px;padding:5px 12px}
+
+/* room */
+#room{width:100%;max-width:calc(100vh - 290px);min-width:360px;margin:0 auto;aspect-ratio:1;border-radius:12px;background:radial-gradient(circle at 50% 52%,#151922 0%,#0d0f13 62%,#0b0c0f 100%);border:1px solid var(--line);display:block;touch-action:none;cursor:grab}
+.map-tools{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:14px}
+.map-tools .sep{width:1px;height:22px;background:var(--line2);margin:0 4px}
+
+/* speaker + device rows */
+.spk{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:8px;background:var(--panel2);transition:border-color .15s,background .15s}
+.spk:hover{border-color:var(--line2)}
+.spk[open]{border-color:var(--line2);background:#1a1d24}
 .spk.off{opacity:.5}
-.spk summary{cursor:pointer;display:flex;gap:10px;align-items:center;list-style:none}
+.spk summary{cursor:pointer;display:flex;gap:12px;align-items:center;list-style:none}
 .spk summary::-webkit-details-marker{display:none}
-.spk summary b{font-weight:550;font-size:13px}
-.dot{width:8px;height:8px;border-radius:50%;background:var(--dim);flex:none}
-.meter{height:4px;border-radius:3px;background:rgba(255,255,255,.07);overflow:hidden;flex:1;min-width:40px}
+.spk summary b{font-weight:600;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:180px}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--dim);flex:none}
+.meter{height:5px;border-radius:4px;background:rgba(255,255,255,.07);overflow:hidden;flex:1;min-width:40px}
 .meter i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--accent) 0%,var(--accent) 65%,var(--amber) 85%,var(--bad));transition:width .08s}
 #spkList .hint{font-family:var(--mono);font-size:11px}
-.warnbox{background:rgba(255,180,84,.08);border:1px solid rgba(255,180,84,.25);color:var(--warn);border-radius:11px;padding:10px 13px;margin-bottom:14px;font-size:12.5px}
+.warnbox{background:rgba(255,190,92,.07);border:1px solid rgba(255,190,92,.24);color:var(--warn);border-radius:12px;padding:11px 14px;margin-bottom:14px;font-size:12.5px}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px}
-/* segmented control with sliding thumb */
-.seg{display:inline-flex;position:relative;padding:3px;background:var(--bg);border:1px solid var(--line);border-radius:11px}
-.seg button{position:relative;z-index:1;border:0;background:transparent;border-radius:8px;padding:6px 14px;color:var(--mute)}
+.seg{display:inline-flex;position:relative;padding:3px;background:var(--bg);border:1px solid var(--line2);border-radius:11px}
+.seg button{position:relative;z-index:1;border:0;background:transparent;border-radius:8px;padding:7px 15px;color:var(--mute);box-shadow:none}
 .seg button:hover{background:transparent;color:var(--text)}
 .seg button.on{color:var(--text)}
-.seg.flat{flex-wrap:wrap;gap:2px}.seg.flat button.on{background:var(--raised);box-shadow:inset 0 0 0 1px var(--line2)}
-.seg .thumb{position:absolute;top:3px;bottom:3px;left:0;width:0;border-radius:8px;background:var(--raised);border:1px solid var(--line2);box-shadow:0 2px 10px rgba(0,0,0,.5);transition:transform .22s cubic-bezier(.3,.8,.3,1),width .22s cubic-bezier(.3,.8,.3,1)}
-#inMeter{width:90px;height:4px;border-radius:3px;background:rgba(255,255,255,.07);overflow:hidden;display:none}
-#inMeter i{display:block;height:100%;width:0;background:var(--accent);transition:width .08s}
-.ms{padding:2px 8px!important;font:600 11px var(--mono)!important;min-width:26px}
+.seg.flat{flex-wrap:wrap;gap:2px}.seg.flat button.on{background:var(--raised);box-shadow:inset 0 0 0 1px var(--line3)}
+.row>.seg.flat{flex:1 1 auto;min-width:0}
+.seg .thumb{position:absolute;top:3px;bottom:3px;left:0;width:0;border-radius:8px;background:var(--raised);border:1px solid var(--line3);box-shadow:0 2px 10px rgba(0,0,0,.5);transition:transform .22s cubic-bezier(.3,.8,.3,1),width .22s cubic-bezier(.3,.8,.3,1)}
+.ms{padding:3px 9px!important;font:600 11px var(--mono)!important;min-width:28px}
 .ms.on{background:var(--bad)!important;color:#1a0505!important;border-color:transparent!important}
 .ms.solo.on{background:var(--amber)!important;color:#1f1300!important}
-.mini{width:84px!important;min-width:60px!important;flex:none!important}
+.mini{width:90px!important;min-width:60px!important;flex:none!important}
 #masterMute.on{background:var(--bad);color:#1a0505;border-color:transparent}
-.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
-.tab{padding:4px 11px!important;border-radius:99px!important;font-size:12px!important;color:var(--mute)}
-.tab span{font:500 10.5px var(--mono);margin-left:4px;opacity:.8}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+.tab{padding:5px 13px!important;border-radius:99px!important;font-size:12.5px!important;color:var(--text2)}
+.tab span{font:600 10.5px var(--mono);margin-left:6px;opacity:.75}
 .tab.on{background:var(--accent)!important;color:var(--accent-ink)!important;border-color:transparent!important;font-weight:650}
-@keyframes pulse{0%,100%{opacity:1}50%{opacity:.25}}
-@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.dimmed{opacity:.38;pointer-events:none}
+.lbl{width:86px;color:var(--text2)}
+#calMsg:empty,#latInfo:empty,#btMsg:empty,#devVols:empty{display:none}
+#calMsg{padding:10px 13px;border-radius:10px;background:var(--accent-soft);border:1px solid var(--accent-line);color:var(--text);font-size:12.5px}
+#latInfo{font-size:12.5px;color:var(--text2)}
+#latInfo b{color:var(--text)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
 <body>
-<header>
-  <h1>HALO ROOM</h1>
-  <span class="pill" id="stState">stopped</span>
-  <span class="hint" id="stInfo" style="font-family:var(--mono);font-size:11px"></span>
-  <span id="inMeter"><i></i></span>
-  <div class="grow"></div>
-  <button id="btnStart" class="primary">Start</button>
-</header>
-
-<main>
-<section>
-  <div class="card">
-    <h2>Room — drag speakers &amp; the listener</h2>
-    <canvas id="room" width="900" height="900"></canvas>
-    <div class="row" style="margin-top:12px">
-      <span class="hint">Speakers</span>
-      <div class="seg" style="padding:2px"><button id="cntMinus" aria-label="Fewer speakers" style="padding:4px 12px">−</button><span id="cnt" style="font:600 13px var(--mono);min-width:28px;text-align:center;align-self:center">4</span><button id="cntPlus" aria-label="More speakers" style="padding:4px 12px">+</button></div>
-      <button id="btnRing" title="Spread all speakers evenly around you">Arrange evenly</button>
-      <span class="hint">Drag any speaker or you anywhere on the map.</span>
-    </div>
-    <div class="row" style="margin-top:2px">
-      <span class="hint">Quick layout:</span>
-      <button data-preset="stereo">Stereo</button>
-      <button data-preset="corners">4 corners</button>
-      <button data-preset="five">5 + bass</button>
-      <button data-preset="eight">8 around</button>
-      <span class="hint">Top = front of the room.</span>
-    </div>
+<div class="app">
+<aside>
+  <div class="brand">
+    <svg width="34" height="34" viewBox="0 0 64 64" aria-hidden="true"><rect x="2" y="2" width="60" height="60" rx="15" fill="#13161c"/><circle cx="32" cy="32" r="17" fill="none" stroke="#5eeabe" stroke-width="4.5"/><g fill="#13161c" stroke="#5eeabe" stroke-width="2.2"><circle cx="44" cy="44" r="4.2"/><circle cx="20" cy="44" r="4.2"/><circle cx="20" cy="20" r="4.2"/><circle cx="44" cy="20" r="4.2"/></g><circle cx="32" cy="32" r="4.6" fill="#ffbe5c"/></svg>
+    <div><b>Halo Room</b><small>Multi-speaker audio</small></div>
   </div>
-</section>
+  <nav>
+    <button class="nav on" data-go="room"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/></svg>Room</button>
+    <button class="nav" data-go="sound"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg>Sound</button>
+    <button class="nav" data-go="speakers"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2.5"/><circle cx="12" cy="14" r="4"/><circle cx="12" cy="6.5" r="1" fill="currentColor"/></svg>Speakers<span class="count" id="navSpk"></span></button>
+    <button class="nav" data-go="devices"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m7 7 10 10-5 5V2l5 5L7 17"/></svg>Devices</button>
+    <button class="nav" data-go="sync"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 15.5-6.2L21 8M21 3v5h-5M21 12a9 9 0 0 1-15.5 6.2L3 16M3 21v-5h5"/></svg>Sync &amp; video</button>
+  </nav>
+  <div class="side-foot" id="sideFoot">
+    <div class="k" id="sideK">Stopped</div>
+    <div id="sideSync">Press Start to play this PC's sound on your speakers.</div>
+  </div>
+</aside>
 
-<section>
-  <div id="warnings"></div>
-
-  <div class="card" style="margin-bottom:14px">
-    <h2>Sound</h2>
-    <div class="row">
-      <label>Mode</label>
-      <div class="seg" id="mode"><i class="thumb"></i>
-        <button data-m="surround360" title="3D / 360°: a sound bed all around you (front, sides, back and height cues) placed on your speakers with VBAP">360° Surround</button>
-        <button data-m="immersive" title="Stereo/5.1/7.1 spread over every speaker with derived centre, surround and ambience">Immersive</button>
-        <button data-m="stereo" title="Left channel to the left speakers, right to the right">Stereo</button>
-        <button data-m="mono" title="Same sound from every speaker (multi-room / party)">Everywhere</button>
-      </div>
+<div class="main">
+  <div class="topbar">
+    <div class="title"><h1 id="pgTitle">Room</h1><p id="pgSub">Where your speakers are, and where you sit</p></div>
+    <div class="grow"></div>
+    <div class="status">
+      <span id="stInfo"></span>
+      <span id="inMeter" title="Input level"><i></i></span>
+      <span class="pill" id="stState">stopped</span>
     </div>
-    <div class="row"><label style="width:70px">Volume</label><input type="range" id="master" min="-40" max="6" step="0.5"><span id="masterV" class="hint" style="width:56px"></span><button id="masterMute" class="ms" title="Mute everything">Mute</button></div>
-    <div class="row" style="align-items:flex-start"><label style="width:70px" title="Retunes the sound of any song a little (bass, treble, warmth, voice). It does not change the instruments.">Style</label>
-      <div class="seg flat" id="style">
-        <button data-s="off">Off</button><button data-s="calm" title="Soft, warm and steady, like relaxation music: softer highs, gentler hits">Calm</button><button data-s="pop">Pop</button><button data-s="edm">EDM</button><button data-s="acoustic">Acoustic</button><button data-s="country">Country</button><button data-s="electric">Electric</button><button data-s="instrumental" title="Reduces the singer's voice">Instrumental</button>
-      </div></div>
-    <div class="row"><label style="width:70px">Strength</label><input type="range" id="styleAmt" min="0.2" max="2" step="0.05"><span id="styleAmtV" class="hint" style="width:56px;font-family:var(--mono);text-align:right"></span></div>
-    <div class="row" style="align-items:flex-start"><label style="width:70px" title="AI splits the song into vocals, drums, bass and other instruments (like DJ software) so you can mute or boost each one.">Stems</label>
-      <div style="flex:1"><label><input type="checkbox" id="stemsOn"> Separate the music into vocals, drums, bass, other</label>
-        <div class="hint" id="stemStat" style="margin:3px 0 8px"></div>
-        <div id="stemBox" style="display:none">
-          <div class="row" style="margin-bottom:6px"><label style="width:62px" title="Shorter = less delay but rougher separation">Speed</label><div class="seg flat" id="stemLat"><button data-l="fast" title="About 1.3 s behind. Rougher separation">Fast</button><button data-l="balanced" title="About 2.2 s behind">Balanced</button><button data-l="best" title="About 3.9 s behind. Cleanest separation">Best</button></div></div>
-          <div class="seg flat" id="stemPre" style="margin-bottom:8px">
-            <button data-p="full">Full mix</button><button data-p="karaoke" title="Removes the singer">Karaoke</button><button data-p="acapella" title="Only the singer">Acapella</button><button data-p="beat" title="Drums and bass only">Beat</button><button data-p="nodrums" title="Everything but the drums">No drums</button>
+    <button id="btnStart" class="primary">Start</button>
+  </div>
+
+  <div class="content">
+    <div id="warnings"></div>
+
+    <!-- ROOM -->
+    <section class="page active" data-page="room">
+      <div class="room-grid">
+        <div class="card">
+          <div class="card-h"><div><h2>Room map</h2><p>Drag the speakers and yourself to match your room. The top is the front.</p></div></div>
+          <canvas id="room" width="900" height="900"></canvas>
+          <div class="map-tools">
+            <span class="hint">Speakers</span>
+            <div class="seg" style="padding:2px"><button id="cntMinus" aria-label="Fewer speakers" style="padding:4px 12px">−</button><span id="cnt" style="font:600 13px var(--mono);min-width:28px;text-align:center;align-self:center">4</span><button id="cntPlus" aria-label="More speakers" style="padding:4px 12px">+</button></div>
+            <button id="btnRing" title="Spread all speakers evenly around you">Arrange evenly</button>
+            <span class="sep"></span>
+            <span class="hint">Layouts</span>
+            <button data-preset="stereo">Stereo</button>
+            <button data-preset="corners">4 corners</button>
+            <button data-preset="five">5 + bass</button>
+            <button data-preset="eight">8 around</button>
           </div>
-          <div class="row"><label style="width:62px">Vocals</label><input type="range" class="stemS" data-k="vocals" min="0" max="1.5" step="0.05"><span class="hint stemV" data-k="vocals" style="width:46px;font-family:var(--mono);text-align:right"></span></div>
-          <div class="row"><label style="width:62px">Drums</label><input type="range" class="stemS" data-k="drums" min="0" max="1.5" step="0.05"><span class="hint stemV" data-k="drums" style="width:46px;font-family:var(--mono);text-align:right"></span></div>
-          <div class="row"><label style="width:62px">Bass</label><input type="range" class="stemS" data-k="bass" min="0" max="1.5" step="0.05"><span class="hint stemV" data-k="bass" style="width:46px;font-family:var(--mono);text-align:right"></span></div>
-          <div class="row"><label style="width:62px">Other</label><input type="range" class="stemS" data-k="other" min="0" max="1.5" step="0.05"><span class="hint stemV" data-k="other" style="width:46px;font-family:var(--mono);text-align:right"></span></div>
-        </div></div></div>
-    <div class="row"><label style="width:70px">Width</label><input type="range" id="width" min="0" max="1.6" step="0.05"><span id="widthV" class="hint" style="width:50px"></span></div>
-    <div class="row"><label style="width:70px" title="Two speakers only: crosstalk cancellation makes the sound reach beyond the speakers">3D stage</label><input type="range" id="stage" min="0" max="1" step="0.05"><span id="stageV" class="hint" style="width:56px;font-family:var(--mono);text-align:right"></span></div>
-    <div class="row"><label style="width:70px" title="360° mode: slowly circles the surround and height field around you">Spin</label><input type="range" id="orbit" min="-45" max="45" step="1"><span id="orbitV" class="hint" style="width:56px;font-family:var(--mono);text-align:right"></span></div>
-    <div class="hint" id="modeHint" style="margin:-2px 0 10px"></div>
-    <div class="row"><label style="width:70px" title="Windows keeps a separate volume for every speaker. Set them all equal so this app is the only volume control.">Speakers</label><input type="range" id="unify" min="20" max="100" step="5" value="80"><span id="unifyV" class="hint" style="width:56px;font-family:var(--mono);text-align:right">80%</span><button id="btnUnify" style="padding:3px 10px">Match</button></div>
-    <div class="hint" id="devVols" style="font-family:var(--mono);font-size:11px;margin-bottom:10px"></div>
-    <div class="row">
-      <label><input type="checkbox" id="bassMgmt"> Bass management</label>
-      <span class="hint">small speakers (Echo/Nest dots) are filtered at</span>
-      <input type="number" id="xover" min="60" max="200" step="10" style="width:64px"><span class="hint">Hz; bass goes to “bass” speakers</span>
-    </div>
-  </div>
+        </div>
+        <div>
+          <div class="card">
+            <div class="card-h"><div><h2>Volume</h2><p>One control for every speaker</p></div></div>
+            <div class="row"><input type="range" id="master" min="-40" max="6" step="0.5"><span id="masterV" class="val" style="width:64px"></span><button id="masterMute" class="ms" title="Mute everything">Mute</button></div>
+          </div>
+          <div class="card">
+            <div class="card-h"><div><h2>Playback</h2><p>Live status of the room</p></div></div>
+            <div id="latInfo"></div><div class="hint" id="pbIdle">Press <b style="color:var(--text)">Start</b> to play this PC's sound on your speakers. With video sync on, the slowest speaker becomes Windows' output and the others are timed to it.</div>
+            <div class="divider"></div>
+            <div class="row"><button class="primary" data-go="sync" style="flex:1">Sync &amp; video settings</button><button data-go="speakers">Speakers</button></div>
+          </div>
+        </div>
+      </div>
+    </section>
 
-  <div class="card" style="margin-bottom:14px">
-    <h2>Available devices <span style="display:flex;gap:6px"><button id="btnFindNew" style="padding:3px 10px" title="Finds NEW speakers in pairing mode. Windows can't discover them while streaming, so this pauses your connected speakers for about 25 s, then reconnects them.">Find new speakers</button><button id="btnSearchAll" style="padding:3px 10px" title="Checks which Bluetooth devices are on and finds new ones in pairing mode">Search all</button></span></h2>
-    <div class="tabs" id="devTabs"></div>
-    <div class="row" id="btBar" style="display:none">
-      <button id="btAll" style="padding:3px 10px">Select all</button>
-      <button id="btConnect" class="primary" style="padding:3px 10px">Connect selected</button>
-      <button id="btAdd" class="primary" style="padding:3px 10px">Add selected to room</button>
-    </div>
-    <div class="hint" id="btMsg" style="margin-bottom:8px"></div>
-    <div id="devList"></div>
-    <div class="row" style="margin:10px 0 0">
-      <input type="text" id="autoName" placeholder="Speaker name, e.g. Samsung" style="flex:1;min-width:140px">
-      <button id="btnAuto" class="primary" title="Waits up to 3 minutes for that speaker to appear in pairing mode, then pairs it, enables stereo and adds it to the room. Your other speakers pause meanwhile.">Auto-connect &amp; add</button>
-    </div>
-    <div class="row" style="margin:8px 0 0"><label><input type="checkbox" id="showSaved"> show saved Bluetooth devices that are not detected</label></div>
-    <div class="hint" style="margin-top:8px">Bluetooth, USB, HDMI / optical and built-in outputs all join the synchronised room. New Bluetooth speaker: put it in pairing mode first (Alexa: "Alexa, pair" · Google/Nest: "Hey Google, Bluetooth pairing" · others: hold the Bluetooth button).</div>
-  </div>
+    <!-- SOUND -->
+    <section class="page" data-page="sound">
+      <div class="cols">
+        <div>
+          <div class="card">
+            <div class="card-h"><div><h2>Playback mode</h2><p>How the sound is spread over your speakers</p></div></div>
+            <div class="row">
+              <div class="seg" id="mode"><i class="thumb"></i>
+                <button data-m="surround360" title="3D / 360°: a sound bed all around you (front, sides, back and height cues) placed on your speakers with VBAP">360° Surround</button>
+                <button data-m="immersive" title="Stereo/5.1/7.1 spread over every speaker with derived centre, surround and ambience">Immersive</button>
+                <button data-m="stereo" title="Left channel to the left speakers, right to the right">Stereo</button>
+                <button data-m="mono" title="Same sound from every speaker (multi-room / party)">Everywhere</button>
+              </div>
+            </div>
+            <div class="row"><label class="lbl">Width</label><input type="range" id="width" min="0" max="1.6" step="0.05"><span id="widthV" class="val" style="width:50px"></span></div>
+            <div class="row"><label class="lbl" title="Two speakers only: crosstalk cancellation makes the sound reach beyond the speakers">3D stage</label><input type="range" id="stage" min="0" max="1" step="0.05"><span id="stageV" class="val" style="width:56px"></span></div>
+            <div class="row"><label class="lbl" title="360° mode: slowly circles the surround and height field around you">Spin</label><input type="range" id="orbit" min="-45" max="45" step="1"><span id="orbitV" class="val" style="width:56px"></span></div>
+            <div class="hint" id="modeHint"></div>
+          </div>
+          <div class="card">
+            <div class="card-h"><div><h2>Bass &amp; device levels</h2><p>Keep small speakers clean and Windows volumes equal</p></div></div>
+            <div class="row">
+              <label><input type="checkbox" id="bassMgmt">Bass management</label>
+              <span class="hint">filter small speakers below</span>
+              <input type="number" id="xover" min="60" max="200" step="10" style="width:72px"><span class="hint">Hz</span>
+            </div>
+            <div class="row"><label class="lbl" title="Windows keeps a separate volume for every speaker. Set them all equal so this app is the only volume control.">Device vol.</label><input type="range" id="unify" min="20" max="100" step="5" value="80"><span id="unifyV" class="val" style="width:46px">80%</span><button id="btnUnify">Set all</button></div>
+            <div class="hint" id="devVols" style="font-family:var(--mono);font-size:11.5px"></div>
+          </div>
+        </div>
+        <div>
+          <div class="card">
+            <div class="card-h"><div><h2>Sound style</h2><p>Retunes any song a little. Instruments stay the same.</p></div></div>
+            <div class="row">
+              <div class="seg flat" id="style">
+                <button data-s="off">Off</button><button data-s="calm" title="Soft, warm and steady, like relaxation music: softer highs, gentler hits">Calm</button><button data-s="pop">Pop</button><button data-s="edm">EDM</button><button data-s="acoustic">Acoustic</button><button data-s="country">Country</button><button data-s="electric">Electric</button><button data-s="instrumental" title="Reduces the singer's voice">Instrumental</button>
+              </div></div>
+            <div class="row"><label class="lbl">Strength</label><input type="range" id="styleAmt" min="0.2" max="2" step="0.05"><span id="styleAmtV" class="val" style="width:56px"></span></div>
+          </div>
+          <div class="card">
+            <div class="card-h"><div><h2>Stems</h2><p>AI splits music into vocals, drums, bass and other</p></div></div>
+            <label><input type="checkbox" id="stemsOn">Separate the music</label>
+            <div class="hint" id="stemStat" style="margin:6px 0 12px"></div>
+            <div id="stemBox" style="display:none">
+              <div class="row"><label class="lbl" title="Shorter = less delay but rougher separation">Speed</label><div class="seg flat" id="stemLat"><button data-l="fast" title="About 1.3 s behind. Rougher separation">Fast</button><button data-l="balanced" title="About 2.2 s behind">Balanced</button><button data-l="best" title="About 3.9 s behind. Cleanest separation">Best</button></div></div>
+              <div class="row"><div class="seg flat" id="stemPre">
+                <button data-p="full">Full mix</button><button data-p="karaoke" title="Removes the singer">Karaoke</button><button data-p="acapella" title="Only the singer">Acapella</button><button data-p="beat" title="Drums and bass only">Beat</button><button data-p="nodrums" title="Everything but the drums">No drums</button>
+              </div></div>
+              <div class="row"><label class="lbl">Vocals</label><input type="range" class="stemS" data-k="vocals" min="0" max="1.5" step="0.05"><span class="val stemV" data-k="vocals" style="width:46px"></span></div>
+              <div class="row"><label class="lbl">Drums</label><input type="range" class="stemS" data-k="drums" min="0" max="1.5" step="0.05"><span class="val stemV" data-k="drums" style="width:46px"></span></div>
+              <div class="row"><label class="lbl">Bass</label><input type="range" class="stemS" data-k="bass" min="0" max="1.5" step="0.05"><span class="val stemV" data-k="bass" style="width:46px"></span></div>
+              <div class="row"><label class="lbl">Other</label><input type="range" class="stemS" data-k="other" min="0" max="1.5" step="0.05"><span class="val stemV" data-k="other" style="width:46px"></span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
 
-  <div class="card" style="margin-bottom:14px">
-    <h2>Speakers <button id="btnAdd" style="float:right;padding:3px 10px">+ add</button></h2>
-    <div id="spkList"></div>
-  </div>
+    <!-- SPEAKERS -->
+    <section class="page" data-page="speakers">
+      <div class="card">
+        <div class="card-h"><div><h2>Speakers in the room</h2><p>Click a speaker for its name, device, delay and options. M = mute, S = solo.</p></div><div class="acts"><button id="btnAdd">+ Add speaker</button></div></div>
+        <div id="spkList"></div>
+      </div>
+    </section>
 
-  <div class="card">
-    <h2>Calibration</h2>
-    <div class="row">
-      <label>Microphone</label><select id="mic" style="flex:1"></select>
-    </div>
-    <div class="row">
-      <button id="btnCal" class="primary">Match speakers now</button>
-      
-      <button id="btnLevel" class="primary" title="About 20 seconds: each speaker plays a short soft sound in turn; the laptop microphone (put it where you sit) compares their loudness and the app evens them out.">Balance volumes</button>
-      <button id="btnSync" title="Plays clicks on all speakers at once">Sync test</button>
-      <button id="btnCalClear">Clear</button>
-      <label style="margin-left:auto"><input type="checkbox" id="autoMatch"> match automatically on Start</label>
-    </div>
-    <div class="row">
-      <label title="The slowest speaker becomes Windows' own output, so YouTube, Netflix and every player are told its delay and keep the picture in sync. The other speakers are timed to land with it. With one speaker, Windows plays to it directly. Off = the classic room (stereo / 3D / 360 placement), with sound behind the picture."><input type="checkbox" id="videoSync"> video sync (lip-sync in every player)</label>
-      <label title="Shrinks the safety buffer from 90 ms to 40 ms. Lowers the delay a little; may cause tiny dropouts on weak Bluetooth links."><input type="checkbox" id="lowLat"> low-latency (video) mode</label>
-    </div>
-    <div class="hint" id="calMsg" style="margin-bottom:8px"></div>
-    <div class="hint" id="latInfo" style="margin-bottom:8px;font-family:var(--mono);font-size:11.5px"></div>
-    <div class="row">
-      <input type="text" id="videoPath" placeholder="Video file path or link (https://…)" style="flex:1;min-width:160px">
-      <button id="btnVideo" class="primary" title="Opens VLC with the audio shifted so sound and picture line up">Play in VLC, synced</button>
-    </div>
-    <div class="row" style="display:none">
-    </div>
-    <div class="hint">Matching runs by itself the first time you press Start. Keep the laptop (its microphone) at your listening spot, set each speaker to a moderate volume, and keep the room quiet for about 20 seconds. Each speaker plays a chirp; the app measures its Bluetooth delay and loudness, aligns and levels them all, then re-checks and fine-tunes.</div>
+    <!-- DEVICES -->
+    <section class="page" data-page="devices">
+      <div class="card">
+        <div class="card-h"><div><h2>Available devices</h2><p>Bluetooth, USB, HDMI / optical and built-in outputs can all join the room</p></div>
+          <div class="acts"><button id="btnFindNew" title="Finds NEW speakers in pairing mode. Windows can't discover them while streaming, so this pauses your connected speakers for about 25 s, then reconnects them.">Find new speakers</button><button id="btnSearchAll" title="Checks which Bluetooth devices are on and finds new ones in pairing mode">Search all</button></div></div>
+        <div class="tabs" id="devTabs"></div>
+        <div class="row" id="btBar" style="display:none">
+          <button id="btAll">Select all</button>
+          <button id="btConnect" class="primary">Connect selected</button>
+          <button id="btAdd" class="primary">Add selected to room</button>
+        </div>
+        <div class="hint" id="btMsg" style="margin-bottom:10px"></div>
+        <div id="devList"></div>
+        <label style="display:block;margin-top:12px"><input type="checkbox" id="showSaved">Show saved Bluetooth devices that are not detected</label>
+      </div>
+      <div class="card">
+        <div class="card-h"><div><h2>Add a new speaker</h2><p>Put it in pairing mode first. Alexa: "Alexa, pair" · Google / Nest: "Hey Google, Bluetooth pairing" · others: hold the Bluetooth button.</p></div></div>
+        <div class="row">
+          <input type="text" id="autoName" placeholder="Speaker name, e.g. Samsung" style="flex:1;min-width:180px">
+          <button id="btnAuto" class="primary" title="Waits up to 3 minutes for that speaker to appear in pairing mode, then pairs it, enables stereo and adds it to the room. Your other speakers pause meanwhile.">Auto-connect &amp; add</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- SYNC -->
+    <section class="page" data-page="sync">
+      <div class="cols">
+        <div>
+          <div class="card">
+            <div class="card-h"><div><h2>Speaker sync</h2><p>The laptop microphone times every speaker so they play together</p></div></div>
+            <div class="row"><label class="lbl">Microphone</label><select id="mic" style="flex:1"></select></div>
+            <div class="row">
+              <button id="btnCal" class="primary">Match speakers now</button>
+              <button id="btnLevel" title="About 20 seconds: each speaker plays a short soft sound in turn; the laptop microphone (put it where you sit) compares their loudness and the app evens them out.">Balance volumes</button>
+              <button id="btnSync" title="Plays clicks on all speakers at once">Sync test</button>
+              <button id="btnCalClear" class="danger">Clear</button>
+            </div>
+            <div class="row"><div id="calMsg" style="flex:1"></div></div>
+            <div class="toggle"><input type="checkbox" id="autoMatch"><div><label for="autoMatch">Check sync automatically on Start</label><div class="hint">A few seconds of chirps whenever a speaker (re)connects. Bluetooth delays shift on every connection.</div></div></div>
+            <div class="hint">Keep the laptop at your listening spot, speakers at a moderate volume, and the room quiet while it measures.</div>
+          </div>
+        </div>
+        <div>
+          <div class="card">
+            <div class="card-h"><div><h2>Video</h2><p>Keep the picture and the sound together</p></div></div>
+            <div class="toggle"><input type="checkbox" id="videoSync"><div><label for="videoSync">Video sync: lip-sync in every player</label><div class="hint">The slowest speaker becomes Windows' own output, so YouTube, Netflix and every player are told its delay. The other speakers follow it. With one speaker, Windows plays to it directly. Turn off for stereo / 3D / 360° placement.</div></div></div>
+            <div class="toggle"><input type="checkbox" id="lowLat"><div><label for="lowLat">Low-latency buffer</label><div class="hint">Shrinks the safety buffer from 90 ms to 40 ms. May cause tiny dropouts on weak Bluetooth links.</div></div></div>
+            <div class="divider"></div>
+            <div class="eyebrow" style="margin-bottom:8px">Play a file in VLC, synced</div>
+            <div class="row">
+              <input type="text" id="videoPath" placeholder="Video file path or link (https://…)" style="flex:1;min-width:160px">
+              <button id="btnVideo" title="Opens VLC with the audio shifted so sound and picture line up">Open in VLC</button>
+            </div>
+            <div class="hint">Only needed with video sync off. With it on, every player stays in sync by itself.</div>
+          </div>
+        </div>
+      </div>
+    </section>
   </div>
-</section>
-</main>
+</div>
+</div>
 
 <script>
 let cfg=null, devices={outputs:[],inputs:[]}, status={}, running=false, selected=null;
@@ -251,27 +391,27 @@ let drag=null,peaks={};
 const isOffline=s=>!!s.device&&!devices.outputs.some(o=>o.name===s.device);
 function draw(){
   const W=cv.width;cx.clearRect(0,0,W,W);
-  cx.strokeStyle='rgba(255,255,255,.035)';cx.lineWidth=1;cx.font='22px system-ui';cx.fillStyle='#4a4a55';
+  cx.strokeStyle='rgba(255,255,255,.035)';cx.lineWidth=1;cx.font='22px system-ui';cx.fillStyle='#4b505c';
   for(let m=-4;m<=4;m++){let[a,b]=toPx(m,-R),[c,d]=toPx(m,R);cx.beginPath();cx.moveTo(a,b);cx.lineTo(c,d);cx.stroke();[a,b]=toPx(-R,m);[c,d]=toPx(R,m);cx.beginPath();cx.moveTo(a,b);cx.lineTo(c,d);cx.stroke()}
   cx.fillText('FRONT',W/2-32,30);
   if(!cfg)return;
   const [lx,ly]=toPx(cfg.listener.x,cfg.listener.y);
-  for(const r of [1,2,3]){cx.beginPath();cx.arc(lx,ly,r/(2*R)*W,0,7);cx.strokeStyle='rgba(110,231,192,.10)';cx.stroke()}
+  for(const r of [1,2,3]){cx.beginPath();cx.arc(lx,ly,r/(2*R)*W,0,7);cx.strokeStyle='rgba(94,234,190,.10)';cx.stroke()}
   for(const s of cfg.speakers){
     if(s.enabled===false||isOffline(s))continue;const [px,py]=toPx(s.x,s.y);
-    cx.strokeStyle='rgba(110,231,192,.14)';cx.setLineDash([6,8]);cx.beginPath();cx.moveTo(lx,ly);cx.lineTo(px,py);cx.stroke();cx.setLineDash([]);
+    cx.strokeStyle='rgba(94,234,190,.14)';cx.setLineDash([6,8]);cx.beginPath();cx.moveTo(lx,ly);cx.lineTo(px,py);cx.stroke();cx.setLineDash([]);
   }
   for(const s of cfg.speakers){
     if(s.enabled===false||isOffline(s))continue;const [px,py]=toPx(s.x,s.y);const pk=peaks[s.id]||0;
-    const live=status.speakers&&status.speakers[s.id];
-    const g=cx.createRadialGradient(px,py,4,px,py,34+pk*70);g.addColorStop(0,`rgba(110,231,192,${.18+pk*.6})`);g.addColorStop(1,'rgba(110,231,192,0)');
+    const live=(status.speakers&&status.speakers[s.id])||(status.running&&status.lead===s.id);
+    const g=cx.createRadialGradient(px,py,4,px,py,34+pk*70);g.addColorStop(0,`rgba(94,234,190,${.18+pk*.6})`);g.addColorStop(1,'rgba(94,234,190,0)');
     cx.fillStyle=g;cx.beginPath();cx.arc(px,py,34+pk*70,0,7);cx.fill();
-    cx.fillStyle=live?'#6ee7c0':(s.device?'#4d6b62':'#33333b');cx.strokeStyle=selected===s.id?'#fff':'#08080a';cx.lineWidth=3;
+    cx.fillStyle=live?'#5eeabe':(s.device?'#3f6a5d':'#2c3038');cx.strokeStyle=selected===s.id?'#fff':'#0b0c0f';cx.lineWidth=3;
     cx.beginPath();cx.arc(px,py,s.small?13:18,0,7);cx.fill();cx.stroke();
     cx.fillStyle='#b5b5c0';cx.font='20px system-ui';cx.textAlign='center';cx.fillText(s.name+(s.bass?' ♪':''),px,py+(s.small?34:40));cx.textAlign='left';
   }
-  cx.fillStyle='#ffb454';cx.shadowColor='#ffb454';cx.shadowBlur=18;cx.beginPath();cx.arc(lx,ly,13,0,7);cx.fill();cx.shadowBlur=0;cx.fillStyle='#08080a';cx.font='bold 18px system-ui';cx.fillText('☺',lx-7,ly+6);
-  cx.fillStyle='#ffb454';cx.font='18px system-ui';cx.textAlign='center';cx.fillText('you',lx,ly+32);cx.textAlign='left';
+  cx.fillStyle='#ffbe5c';cx.shadowColor='#ffbe5c';cx.shadowBlur=18;cx.beginPath();cx.arc(lx,ly,13,0,7);cx.fill();cx.shadowBlur=0;cx.fillStyle='#0b0c0f';cx.font='bold 18px system-ui';cx.fillText('☺',lx-7,ly+6);
+  cx.fillStyle='#ffbe5c';cx.font='18px system-ui';cx.textAlign='center';cx.fillText('you',lx,ly+32);cx.textAlign='left';
 }
 function hit(px,py){
   const [lx,ly]=toPx(cfg.listener.x,cfg.listener.y);
@@ -321,6 +461,8 @@ function renderControls(){
   $('#orbit').value=cfg.orbit_dps||0;$('#orbitV').textContent=(cfg.orbit_dps||0)+'°/s';
   $('#masterMute').classList.toggle('on',!!cfg.master_mute);$('#masterMute').textContent=cfg.master_mute?'Muted':'Mute';
   $('#modeHint').textContent=({surround360:'360° bed around you + height cues. Best with 3+ speakers spread around the room.',immersive:'Spreads stereo/5.1 over all speakers with derived centre and surround.',stereo:'Left speakers play the left channel, right speakers the right. 3D stage widens a 2-speaker pair.',mono:'Same sound from every speaker (party / multi-room).'})[cfg.mode]||'';
+  {const vs=cfg.video_sync!==false;['#mode','#width','#stage','#orbit'].forEach(q=>$(q).closest('.row').classList.toggle('dimmed',vs));
+   if(vs)$('#modeHint').textContent='Video sync is on: every speaker plays the same full mix, so videos stay lip-synced. Turn off "video sync" on the Sync &amp; video page for stereo / 3D / 360° placement.';}
   $('#bassMgmt').checked=cfg.bass_mgmt;$('#autoMatch').checked=cfg.auto_match!==false;$('#lowLat').checked=!!cfg.low_latency;$('#videoSync').checked=cfg.video_sync!==false;$('#xover').value=cfg.crossover_hz;
   document.querySelectorAll('#style button').forEach(b=>b.classList.toggle('on',b.dataset.s===(cfg.style||'off')));$('#styleAmt').value=cfg.style_amt??1;$('#styleAmtV').textContent=Math.round((cfg.style_amt??1)*100)+'%';
   const sg=cfg.stem_gains||{};$('#stemsOn').checked=!!cfg.stems_on;$('#stemBox').style.display=cfg.stems_on?'block':'none';document.querySelectorAll('#stemLat button').forEach(b=>b.classList.toggle('on',b.dataset.l===(cfg.stem_latency||'fast')));
@@ -345,7 +487,7 @@ $('#btnUnify').onclick=async()=>{try{await api('/api/unify_volumes','POST',{leve
 $('#bassMgmt').onchange=e=>{cfg.bass_mgmt=e.target.checked;save()};
 $('#xover').onchange=e=>{cfg.crossover_hz=+e.target.value;save()};
 $('#lowLat').onchange=e=>{cfg.low_latency=e.target.checked;save()};
-$('#videoSync').onchange=e=>{cfg.video_sync=e.target.checked;save()};
+$('#videoSync').onchange=e=>{cfg.video_sync=e.target.checked;save();renderControls()};
 $('#autoMatch').onchange=e=>{cfg.auto_match=e.target.checked;save()};
 $('#mic').onchange=e=>{cfg.mic_device=e.target.value;save()};
 document.querySelectorAll('[data-preset]').forEach(b=>b.onclick=()=>applyPreset(b.dataset.preset));
@@ -358,7 +500,7 @@ function renderList(){
     if(s.device&&!devices.outputs.some(d=>d.name===s.device))opts.push(`<option value="${esc(s.device)}" selected>${esc(s.device)} (offline)</option>`);
     const off=isOffline(s);
     return `<details class="spk ${s.enabled===false||off?'off':''}" data-id="${s.id}" ${open.has(s.id)?'open':''}>
-      <summary><span class="dot" id="dot-${s.id}"></span><b>${esc(s.name)}</b>${off?'<span class="pill" style="color:var(--warn)" title="Not available right now (off, out of power or unplugged). It rejoins automatically when it is back.">offline</span>':''}
+      <summary><span class="dot" id="dot-${s.id}"></span><b>${esc(s.name)}</b><span class="pill ok" id="lead-${s.id}" title="Windows plays to this speaker directly, so players know its delay. The others follow it." hidden>main</span>${off?'<span class="pill" style="color:var(--warn)" title="Not available right now (off, out of power or unplugged). It rejoins automatically when it is back.">offline</span>':''}
         <span class="meter"><i id="m-${s.id}"></i></span>
         <span class="hint" id="info-${s.id}">${s.measured_ms!=null?s.measured_ms+' ms':''}</span>
         ${off?'':`<input type="range" class="mini" data-f="gain_db" min="-24" max="12" step="0.5" value="${s.gain_db}" title="Speaker volume ${s.gain_db} dB">
@@ -437,8 +579,8 @@ function outRowHtml(o,i){
     <span class="dot" style="background:var(--accent)"></span>
     <b style="font-weight:550;flex:1;min-width:120px">${esc(o.name)}</b>
     <span class="pill" title="How it is connected">${KIND_ICON[o.kind]||''} ${esc(o.kind)}</span>
-    ${o.default?'<span class="hint" title="Windows plays here, so Halo Room listens to it. Use it as the input, not as a speaker.">input · listening here</span>'
-      :used?'<span class="hint">in room ✓</span>':`<button class="primary" data-out="${i}">Add to room</button>`}
+    ${used?'<span class="hint">in room ✓</span>':o.default?'<span class="hint" title="Windows plays here, so Halo Room listens to it. Use it as the input, not as a speaker.">input · listening here</span>'
+      :`<button class="primary" data-out="${i}">Add to room</button>`}
   </div>`;
 }
 function devRows(){
@@ -592,7 +734,7 @@ $('#btnCalClear').onclick=async()=>{const r=await api('/api/calibrate/clear','PO
 let lastWarn='';
 function renderWarn(){
   const w=(status.warnings||[]);
-  const html=w.map(x=>`<div class="warnbox">${esc(x)}${/sending all sound/.test(x)?' <button class="primary" data-fixdef="1" style="margin-top:8px;display:block">Switch Windows output to the laptop speakers and start</button>':''}</div>`).join('');
+  const html=w.filter(x=>!/not found \(powered off\?\)/.test(x)).map(x=>`<div class="warnbox">${esc(x)}${/sending all sound/.test(x)?' <button class="primary" data-fixdef="1" style="margin-top:8px;display:block">Switch Windows output to the laptop speakers and start</button>':''}</div>`).join('');
   if(html!==lastWarn){lastWarn=html;$('#warnings').innerHTML=html}   // only touch the DOM when it changed, so clicks are not lost
 }
 $('#warnings').addEventListener('click',async e=>{
@@ -612,7 +754,8 @@ function connect(){
     for(const s of cfg?cfg.speakers:[]){
       const L=status.speakers&&status.speakers[s.id];peaks[s.id]=L?L.peak:0;
       const m=document.getElementById('m-'+s.id);if(m)m.style.width=Math.min(100,(L?L.peak:0)*120)+'%';
-      const dot=document.getElementById('dot-'+s.id);if(dot)dot.style.background=L?(L.state==='ok'?'var(--accent)':'var(--warn)'):'var(--mute)';
+      const lb=document.getElementById('lead-'+s.id);if(lb)lb.hidden=!(running&&status.lead===s.id);
+      const isLead=running&&status.lead===s.id;const dot=document.getElementById('dot-'+s.id);if(dot)dot.style.background=isLead?'var(--accent)':L?(L.state==='ok'?'var(--accent)':'var(--warn)'):'var(--mute)';
       const inf=document.getElementById('info-'+s.id);const c=d.config_speakers.find(x=>x.id===s.id);
       if(c){s.measured_ms=c.measured_ms;s.auto_gain_db=c.auto_gain_db}
       if(inf)inf.textContent=L?`${L.fill_ms}ms buf${L.underruns?` · ${L.underruns} dropouts`:''}${s.measured_ms!=null?` · ${s.measured_ms}ms`:''}`:(s.measured_ms!=null?s.measured_ms+' ms':'');
@@ -633,6 +776,32 @@ function renderAll(){renderControls();renderList();fillRanges();draw();const c=$
       const c=btDevs.filter(d=>d.connected).length;btMsg(`${btDevs.length} on this PC · ${c} connected`)}catch(e){}
   setInterval(()=>{if(!btSearching)refreshBt().catch(()=>{})},4000);
   setInterval(async()=>{if(document.querySelector('#spkList select:focus'))return;const d=await api('/api/devices').catch(()=>null);if(d&&JSON.stringify(d.outputs)!==JSON.stringify(devices.outputs)){devices=d;renderList();renderBt();draw()}},3000)})();
+
+/* ---------- app shell: pages, sidebar status ---------- */
+const PAGES={room:['Room','Where your speakers are, and where you sit'],sound:['Sound','Mode, tone and levels'],speakers:['Speakers','Every speaker in the room and its settings'],devices:['Devices','Connect Bluetooth, USB and other outputs'],sync:['Sync & video','Timing between speakers, and lip-sync for videos']};
+function go(p){
+  if(!PAGES[p])p='room';
+  document.querySelectorAll('.page').forEach(s=>s.classList.toggle('active',s.dataset.page===p));
+  document.querySelectorAll('.nav').forEach(b=>b.classList.toggle('on',b.dataset.go===p));
+  $('#pgTitle').textContent=PAGES[p][0];$('#pgSub').textContent=PAGES[p][1];
+  try{localStorage.setItem('halo.page',p)}catch(e){}
+  if(p==='sound')requestAnimationFrame(()=>{try{moveThumb()}catch(e){}});
+  if(p==='room')requestAnimationFrame(()=>{try{draw()}catch(e){}});
+  $('.content').scrollTop=0;
+}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b)go(b.dataset.go)});
+(()=>{let p=location.hash.slice(1);if(!p){try{p=localStorage.getItem('halo.page')||'room'}catch(e){p='room'}}go(p)})();
+const setTxt=(el,t)=>{if(el&&el.textContent!==String(t))el.textContent=t};
+function syncShell(){
+  const btn=$('#btnStart'),on=btn.textContent.trim()==='Stop';btn.classList.toggle('stop',on);
+  $('#sideFoot').classList.toggle('live',on);
+  setTxt($('#sideK'),on?'Playing':'Stopped');
+  const msg=$('#calMsg').textContent.trim(),lat=$('#latInfo').textContent.trim();
+  setTxt($('#sideSync'),!on?"Press Start to play this PC's sound on your speakers.":(msg||lat||'Playing on your speakers.'));
+  $('#pbIdle').hidden=on;
+  const n=cfg?cfg.speakers.filter(s=>s.enabled!==false).length:0;setTxt($('#navSpk'),n||'');
+}
+setInterval(syncShell,500);
 </script>
 </body>
 </html>

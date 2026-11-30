@@ -15,3 +15,6 @@ winrt-Windows.Devices.Bluetooth.GenericAttributeProfile
 winrt-Windows.Devices.Radios
 winrt-Windows.Storage.Streams
 winrt-Windows.Networking
+pywebview
+pystray
+pillow

@@ -7,3 +7,7 @@ config.json
 _t3.py
 level_debug.txt
 .source_mute.json
+packaging/build/
+packaging/dist/
+packaging/*.exe
+packaging/app.png

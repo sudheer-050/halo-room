@@ -10,7 +10,7 @@ from ctypes import POINTER, c_int, c_wchar_p
 import comtypes
 from comtypes import COMMETHOD, GUID, HRESULT, IUnknown
 
-from .engine import _AUDIO_LOCK
+from .engine import _AUDIO_LOCK, _coinit
 
 
 class IPolicyConfig(IUnknown):
@@ -29,7 +29,7 @@ def builtin_speakers() -> dict | None:
     """The active built-in (Realtek/Intel) speaker endpoint: {'id': ..., 'name': ...}."""
     from pycaw.pycaw import AudioUtilities
 
-    comtypes.CoInitialize()
+    _coinit()
     with _AUDIO_LOCK:
         devs = list(AudioUtilities.GetAllDevices())
     for d in devs:
@@ -49,7 +49,7 @@ def use_builtin_speakers() -> str:
 
 
 def _set_default(dev_id: str) -> None:
-    comtypes.CoInitialize()
+    _coinit()
     with _AUDIO_LOCK:
         cfg = comtypes.CoCreateInstance(CLSID_POLICY_CONFIG, IPolicyConfig, comtypes.CLSCTX_ALL)
         for role in (0, 1, 2):                      # console, multimedia, communications
@@ -60,7 +60,7 @@ def endpoint(name: str):
     """The active Windows playback endpoint with this friendly name (pycaw device), or None."""
     from pycaw.pycaw import AudioUtilities
 
-    comtypes.CoInitialize()
+    _coinit()
     with _AUDIO_LOCK:
         devs = list(AudioUtilities.GetAllDevices())
     key = name.replace(" [Loopback]", "").strip().lower()

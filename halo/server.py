@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import statistics
 import time
 import threading
@@ -11,10 +12,13 @@ from fastapi import Body, FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse
 
 from .dsp import enabled_speakers
-from .engine import Engine, list_devices
+from .engine import Engine, _coinit, list_devices
 
 ROOT = Path(__file__).resolve().parent.parent
-CONFIG_PATH = ROOT / "config.json"
+# Settings and calibration: next to the code when run from source, in %LOCALAPPDATA%\Halo Room when installed.
+DATA = Path(os.environ.get("HALO_HOME") or ROOT)
+DATA.mkdir(parents=True, exist_ok=True)
+CONFIG_PATH = DATA / "config.json"
 STATIC = ROOT / "static"
 
 
@@ -112,7 +116,11 @@ def put_config(cfg: dict = Body(...)):
 @app.post("/api/start")
 def start():
     try:
-        _start_room()
+        try:
+            _start_room()
+        except Exception:  # noqa: BLE001  Windows was still switching outputs: one more try
+            time.sleep(1.5)
+            _start_room()
     except Exception as e:  # noqa: BLE001
         engine.stop()
         raise HTTPException(400, str(e))
@@ -238,15 +246,17 @@ def run_lead_sync(quick: bool) -> None:
         lead = _lead_cfg()
         names = {s["id"]: s["name"] for s in CFG["speakers"]}
         spread, tail = 0.0, ""
+        best = None                                       # (spread, timing that was playing when it was measured)
         for attempt in range(3):
             res = engine.measure_lead_paths(CFG.get("mic_device", ""), lead["device"], _apply_lead_volume,
-                                            lambda m: calib.update(message=m), reps=1 if quick else 2)
+                                            lambda m: calib.update(message=m), reps=2)
             L = res.get("lead")
             if L is None:
                 calib.update(message=f"{lead['name']} was not heard. Turn it up, keep the room quiet, then press "
                                      "Match speakers now.")
                 return
             lc = CFG.get("lead_cal") or {}
+            playing = json.loads(json.dumps(lc)) if lc else None
             delays = dict(lc.get("delays") or {}) if lc.get("lead") == lead["device"] else {}
             off, missing = {}, []
             for sid in list(engine.outs):
@@ -267,10 +277,12 @@ def run_lead_sync(quick: bool) -> None:
                 calib.update(message=f"{sp['name']} is the slowest speaker, so it becomes the main one…")
                 relead = True
                 return
+            spread = max([abs(v) for v in off.values()] + [0.0])
+            if playing and playing.get("lead") == lead["device"] and not missing and (best is None or spread < best[0]):
+                best = (spread, playing)
             CFG["lead_cal"] = {"lead": lead["device"], "delays": {k: max(0.0, v) for k, v in delays.items()}}
             save_config(CFG)
             engine.update(CFG)
-            spread = max([abs(v) for v in off.values()] + [0.0])
             tail = f" · {', '.join(missing)} not heard" if missing else ""
             if spread <= 8.0 and not missing:
                 calib.update(message=f"In sync ✓ {lead['name']} leads, others within {spread:.0f} ms. "
@@ -279,6 +291,10 @@ def run_lead_sync(quick: bool) -> None:
             if attempt < 2:
                 calib.update(message=f"Adjusting (off by {spread:.0f} ms){tail}…")
                 time.sleep(0.5)
+        if best is not None and best[0] < spread:          # never leave a worse timing behind than we found
+            CFG["lead_cal"], spread = best[1], best[0]
+            save_config(CFG)
+            engine.update(CFG)
         calib.update(message=f"Close, but off by {spread:.0f} ms{tail}. Press Match speakers now to retry.")
     except Exception as e:  # noqa: BLE001
         calib.update(message=f"Error: {e}")
@@ -291,7 +307,7 @@ def run_lead_sync(quick: bool) -> None:
 # The laptop speakers are what Windows plays to and what we listen to. Left audible they play every sound ~0.4 s
 # before the Bluetooth speakers, which is heard as an echo. Muting them does not silence the capture (tested), so
 # mute them while the room runs and put them back afterwards.
-_SRC_MUTE_FILE = ROOT / ".source_mute.json"   # survives a killed console window, so the next run can restore
+_SRC_MUTE_FILE = DATA / ".source_mute.json"   # survives a killed console window, so the next run can restore
 
 
 def _load_src_mute() -> dict:
@@ -316,7 +332,7 @@ def _save_src_mute() -> None:
 
 def _source_endpoint():
     import comtypes
-    comtypes.CoInitialize()
+    _coinit()
     from pycaw.pycaw import AudioUtilities
     from .engine import _AUDIO_LOCK
     name = engine.cap_name.replace(" [Loopback]", "").strip()
@@ -342,7 +358,7 @@ def _mute_source(on: bool) -> None:
         else:
             for name, was in list(_SRC_MUTE.items()):
                 import comtypes
-                comtypes.CoInitialize()
+                _coinit()
                 from pycaw.pycaw import AudioUtilities
                 for d in AudioUtilities.GetAllDevices():
                     if "Active" in str(d.state) and _norm(d.FriendlyName or "") == _norm(name):
@@ -667,7 +683,7 @@ def _device_volumes(level: float | None = None) -> list:
     """Windows' own volume for each speaker device (they usually differ). Optionally set them all equal."""
     import comtypes
     from .engine import _AUDIO_LOCK
-    comtypes.CoInitialize()
+    _coinit()
     from pycaw.pycaw import AudioUtilities
     names = {_norm(x["device"]) for x in CFG["speakers"] if x.get("device")}
     out = []
@@ -749,3 +765,31 @@ def measure_levels_api(reps: int = 1):
     names = {x["id"]: x["name"] for x in CFG["speakers"]}
     res = engine.measure_levels(CFG.get("mic_device", ""), lambda m: None, reps=max(2, min(reps, 4)))
     return {names.get(k, k): v for k, v in res.items()}
+
+
+# ----------------------------------------------------------------------------- desktop app hooks
+APP_HOOKS: dict = {"show": None}     # set by the desktop launcher: bring its window to the front
+
+
+@app.post("/api/app/show")
+def app_show():
+    """A second launch of the app asks the running one to show its window instead of starting twice."""
+    if APP_HOOKS["show"]:
+        APP_HOOKS["show"]()
+        return {"ok": True}
+    return {"ok": False}
+
+
+def shutdown() -> None:
+    """Quit from the desktop app: stop the room and put Windows' sound settings back as they were."""
+    try:
+        engine.stop()
+    finally:
+        _end_video_sync()
+        _mute_source(False)
+
+
+@app.get("/api/ping")
+def ping():
+    """Cheap liveness check for the desktop launcher (no device enumeration)."""
+    return {"app": "halo-room"}

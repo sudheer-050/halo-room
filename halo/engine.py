@@ -34,12 +34,21 @@ ENUM_KEY = "{A45C254E-DF1C-4EFD-8020-67D146A850E0} 24"      # PKEY_Device_Enumer
 FORM_KEY = "{1DA5D803-D492-4EDD-8C23-E0C0FFEE7F0E} 0"       # PKEY_AudioEndpoint_FormFactor
 
 
+def _coinit() -> None:
+    """Initialise COM on this thread. A thread that is already initialised in the other mode can use COM as it is
+    (the desktop app sets the modes up front), so that refusal is not an error."""
+    import comtypes
+    try:
+        comtypes.CoInitialize()
+    except OSError:
+        pass
+
+
 def _endpoint_info() -> dict:
     """Friendly name -> (enumerator, form factor): tells Bluetooth / USB / HDMI / optical / built-in apart."""
     info: dict = {}
     try:
-        import comtypes
-        comtypes.CoInitialize()
+        _coinit()
         from pycaw.pycaw import AudioUtilities
         for d in AudioUtilities.GetAllDevices():
             pr = d.properties or {}
@@ -564,6 +573,10 @@ class Engine:
 
         def median_of(wait_s: float):
             runs = [r for r in (one(wait_s) for _ in range(reps)) if r is not None]
+            if len(runs) == 2 and abs(runs[0] - runs[1]) > 15.0:     # the two disagree: a third one decides
+                r = one(wait_s)
+                if r is not None:
+                    runs.append(r)
             return float(np.median(runs)) if runs else None
 
         res: dict = {}
